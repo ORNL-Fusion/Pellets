@@ -239,7 +239,6 @@ ELSEIF(k == 2) THEN
 ELSE
 
   !Default cylindrical
-  ! PRINT *, "Default cylindrical."
   r_cylc(1:3,1:n_seg)=r_seg(1:3,1:n_seg)
 
 ENDIF
@@ -269,8 +268,6 @@ CALL AJAX_CYL2FLX(r_cyl0, &
 
 !Check messages
 ! IF(iflag > 0) THEN
-
-!   PRINT *, "iflag: ", iflag
 
 !   !Assume starting point is outside plasma with bad Jacobian and proceed
 !   r_flx0(1)=1.2*rhomax
