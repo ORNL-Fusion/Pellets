@@ -126,23 +126,9 @@ ELSEIF(k_equil==2) THEN
   
   CALL FLUXAV_REG_GRIDS(nr_rz,ntheta_diag,rho_diag,theta_diag, &
                         r_diag,z_diag,iflag_plot,message_plot)
-  
-  ! IF(iflag_plot == 0) THEN
-  !   OPEN(UNIT=87,FILE='diag_reg_surfaces.dat',STATUS='unknown')
-  !   CALL FLUXAV_WRITE_SURFACES_GRID(87,nr_rz,ntheta_diag,rho_diag,theta_diag, &
-  !                                  r_diag,z_diag,iflag_plot,message_plot)
-  !   CLOSE(87)
-  ! ENDIF
 
   CALL FLUXAV_FULL_MOMENTS(nr_rz,nk_rz,ntheta_diag,r_diag,z_diag,theta_diag, &
                                rc,rs,zc,zs,r_fourier,z_fourier,iflag,message)
-
-  ! IF(iflag_plot == 0) THEN
-  !   OPEN(UNIT=90,FILE='diag_fourier_surfaces.dat',STATUS='unknown')
-  !   CALL FLUXAV_WRITE_SURFACES_GRID(90,nr_rz,ntheta_diag,rho_diag,theta_diag, &
-  !                                  r_fourier,z_fourier,iflag_plot,message_plot)
-  !   CLOSE(90)
-  ! ENDIF
 
   CALL AJAX_LOAD_RZLAM(nr_rz,nk_rz,rho_rz,m,n,rmn,zmn, &
                      iflag,message, &
@@ -154,9 +140,6 @@ ELSEIF(k_equil==2) THEN
   
   DEALLOCATE(rho_diag,theta_diag,r_diag,z_diag,rc,rs,zc,zs,r_fourier,z_fourier)
 
-  ! OPEN(UNIT=89,FILE='diag_ajax_surfaces.dat',STATUS='unknown')
-  ! WRITE(89,'(a)') '# isurf rho theta R Z'
-
   DO jj = 2,nr_rz
     DO ii = 1,129
       r_flx(1) = rho_rz(jj)
@@ -164,18 +147,8 @@ ELSEIF(k_equil==2) THEN
       r_flx(3) = 0.0_rspec
 
       CALL AJAX_FLX2CYL(r_flx,r_cyl,iflag_plot,message_plot)
-
-      ! IF(iflag_plot == 0) THEN
-      !   WRITE(89,'(i6,1x,4es20.12)') jj,r_flx(1),r_flx(2),r_cyl(1),r_cyl(3)
-      ! ENDIF
     ENDDO
   ENDDO
-
-  CLOSE(89)
-
-  OPEN(UNIT=88,FILE='diag_fluxav_surfaces.dat',STATUS='unknown')
-  CALL FLUXAV_WRITE_SURFACES(88,iflag_plot,message_plot)
-  CLOSE(88)
 
   CALL AJAX_LOAD_MAGFLUX(phitot,k_pflx,nr_rz,rho_rz,q_ajax, &
                          iflag,message)
