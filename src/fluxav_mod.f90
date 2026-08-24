@@ -3691,8 +3691,6 @@ DO jj = 1,nrho
   
   err_rms = SQRT(err_rms/REAL(ntheta,rspec))
 
-  PRINT *, "surface, max_err, rms_err: ", jj, err_max, err_rms
-
 ENDDO
 
 END SUBROUTINE FLUXAV_FULL_MOMENTS

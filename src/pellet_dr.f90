@@ -344,7 +344,6 @@ dvZ=0
 !-------------------------------------------------------------------------------
 n_tmp=100
 cn_tmp='./nml_pellet.dat'
-! PRINT *, "Reading nml file..."
 OPEN(UNIT=n_tmp, &
      FILE=cn_tmp, &
      STATUS='old', &
@@ -353,8 +352,6 @@ OPEN(UNIT=n_tmp, &
 READ(n_tmp,indata)
 
 CLOSE(UNIT=n_tmp)
-
-! PRINT *, "rp, vp: ", r_pel, v_pel
 
 IF(output) THEN
   n_out = 17
@@ -1041,29 +1038,9 @@ DO ii=1,(n)
   CALL AJAX_FLX2CYL(rho_temp(1:3,ii),rho2r_temp(1:3,ii),iflag,message)
 ENDDO
 
-rho2r(1:n) = rho2r_temp(1,1:n)
-
 vR = rseg_p(1,2) - rseg_p(1,1)
 vZ = rseg_p(3,2) - rseg_p(3,1)
 alpha = ATAN2(vZ,vR)
-
-dvR = vR/(n-1)
-dvZ = vZ/(n-1)
-
-Rtraj(1) = rseg_p(1,1)
-Ztraj(1) = rseg_p(3,1)
-
-DO ii=2,n
-  Rtraj(ii)=Rtraj(ii-1) + dvR
-  Ztraj(ii)=Ztraj(ii-1) + dvZ
-ENDDO
-
-R2rho(1,:) = Rtraj
-R2rho(3,:) = Ztraj
-
-DO ii=1,(n)
-  CALL AJAX_CYL2FLX(R2rho(1:3,ii),Z2phi(1:3,ii),iflag,message)
-ENDDO
 
 !Get pellet path
 CALL TRACK(n,rho_rm,2,rseg_p, &
@@ -1073,30 +1050,8 @@ CALL TRACK(n,rho_rm,2,rseg_p, &
            RCYL_INT=rcyl_p, &
            RFLX_INT=rflx_p)
 
-! PRINT *, "Finished TRACK."
-
-! ii=0
-
-ALLOCATE(idxMin(1))
-idxMin(:)=0
-
-! PRINT *, "rcyl_p (R): ", rcyl_p(1,:)
-! PRINT *, "rcyl_p (Z): ", rcyl_p(3,:)
-! PRINT *, "rflx_p (rho): ", rflx_p(1,1:n_p)
-! PRINT *, "rflx_p (phi): ", rflx_p(2,:)
-
-! PRINT *, "Min flux coord in trajectory: ", MINVAL(rflx_p(1,1:n_p))
-idxMin = MINLOC(rflx_p(1,1:n_p))
-! PRINT *, "Min coords at index: " 
-! PRINT *, "R: ", rcyl_p(1,idxMin)
-! PRINT *, "Z: ", rcyl_p(3,idxMin)
-! PRINT *, "rho: ", rflx_p(1,idxMin)
-! PRINT *, "phi: ", rflx_p(2,idxMin)
-
 lam = rflx_p(1,idxMin(1))
 kappa = e1
-
-! PRINT *, "alpha, lamda, kappa: ", alpha, lam, kappa
 
 !Check messages
 IF(iflag /= 0) THEN
@@ -1511,7 +1466,7 @@ ENDDO
 !Print to summary file
 !-------------------------------------------------------------------------------
 !
-! MAke listing of namelist variables
+! Make listing of namelist variables
 !
 write(n_sum,indata)
 

@@ -119,8 +119,6 @@ CHARACTER(len=256) :: line
 iflag=0
 message=''
 
-! PRINT *, "Reading EQDSK."
-
 !Open the EQDSK file
 OPEN(UNIT=nin, &
      STATUS='old', & 
@@ -310,8 +308,6 @@ REAL(KIND=rspec) :: &
   x_xy(1:mxnx_xy),y_xy(1:mxny_xy),psi_xy(1:mxnx_xy,1:mxny_xy), &
   x_lim(1:mxn_lim),y_lim(1:mxn_lim)
 
-! PRINT *, "Entering PELLET_EFIT."
-
 !-------------------------------------------------------------------------------
 !Initialization
 !-------------------------------------------------------------------------------
@@ -341,8 +337,6 @@ CALL READ_EFIT_EQDSK(nin,cnin,mxnx_xy,mxny_xy,mxn_lim, &
                      n_lim,x_lim,y_lim, &
                      iflag,message)
 
-
-! PRINT *, "Finished loading EQDSK."
 !Check messages
 IF(iflag /= 0) THEN
 
@@ -351,6 +345,7 @@ IF(iflag /= 0) THEN
 
 ENDIF
 
+! These were set for some specific TokE FPP cases.
 ! r0 = a0*2.31907
 ! bt0 = bt0*(1.0/(r0 - 0.4)**2)
 
@@ -386,8 +381,6 @@ IF(iflag /= 0) THEN
   IF(iflag > 0) GOTO 9999
 
 ENDIF
-
-! PRINT *, "q_r: ", q_r
 
 !Set 0-D quantities
 r0=(rout_r(nr_r)+rin_r(nr_r))/2
