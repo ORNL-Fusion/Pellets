@@ -270,9 +270,6 @@ REAL(KIND=rspec), ALLOCATABLE :: &
 
 INTEGER :: icld, ngrid
 
-! PRINT *, "Entered pellet ablation module."
-! PRINT *, "DVOL_R_ARRAY: ", DVOL_R_ARRAY
-
 !!-------------------------------------------------------------------------------
 !!Initialization
 !!-------------------------------------------------------------------------------
@@ -502,10 +499,6 @@ IF(PRESENT(K_DRIFT)) THEN
   DVOL_R_POINT(:)=0
 ENDIF
 
-
-! PRINT *, "Shifted arrays initialised."
-
-
 IF(PRESENT(NPRLCLD)) THEN
    ngrid = N_R - NCSOL
    ALLOCATE(neb(1:ngrid), &
@@ -525,7 +518,6 @@ ne_avg=0
 check_glob=0
 ne_avg = SUM(den0_r*DVOL_R_ARRAY)/SUM(DVOL_R_ARRAY)
 check_glob = 4*z_pi/3*rpel_pl**3*(2*denm_pl)/ne_avg
-! PRINT *, "Global check: ", check_glob
 srcp_tot = 0.0
 
 !!-------------------------------------------------------------------------------
@@ -574,7 +566,6 @@ DO l=1,n_p
       ENDIF
 
       dt=(s_p(l+1)-s_p(l))/vpel_pl
-      ! PRINT *, "sp(l+1), sp(l), dt: ", s_p(l+1), s_p(l), dt
       rpold=rp
       CALL PELLET_RK4(DVOL_R_ARRAY(i),dt, &
                       t,rp,teold,denold, &
@@ -728,8 +719,6 @@ if (PRESENT(NPRLCLD) .and. fcld > 1 ) then !! Done with PRL - determine prldep
 !!	     enddo
 !!	  endif
 endif
-
-! PRINT *, "Finished pellet module."
 
 write(*,*) ' Total electrons: ',srcp_tot
 write(*,*) 'Analytic loss check: ', 4*z_pi/3*(2*denm_pl)*(rpel_pl**3 - rp**3)
@@ -2126,10 +2115,6 @@ dinf=den*1.0e-6
 ! t_emc=365
 ! rp_emc=1.5*1.0e-2
 
-! PRINT*, "tinf, rpcm, dinf: ", tinf, rpcm, dinf
-! PRINT*, "t_emc, rp_emc, d_emc_cm: ", t_emc, rp_emc, d_emc_cm
-! PRINT*, "t_axis, rp_axis, d_axis: ", 1.991e3, 1.5*5.90832904E-02, 8.78e19*1.0e-6
-
 !! Determination of coefficients
 gam = 7/5.
 lam = 0.961
@@ -2161,31 +2146,8 @@ Coef = ((gam-1)**0.333 * lam)/(rhat**1.333 * qhat**0.333)
 dndt=5.0586e7*Coef*Q**0.333*(amup_pl**(-0.333)*dinf**(0.333)*rpcm**(1.333)* &
        tinf**(0.5))/lamst**0.666
 
-! dndt_emc=5.0586e7*Coef_emc*Q**0.333*(amup_pl**(-0.333)*d_emc_cm**(0.333)*rp_emc**(1.333)* &
-!        t_emc**(0.5))/lamst_emc**0.666
-
-! dndt_axis=5.0586e7*Coef*Q**0.333*(amup_pl**(-0.333)*(8.78e19*1.0e-6)**(0.333)* &
-!         (1.5*5.90832904E-02))**(1.333)* &
-!        ((1.99e3)**(0.5))/lamst**0.666
-
-! PRINT *, "Tokamak dndt: ", dndt
-! PRINT *, "Tokamak axis dndt: ", dndt_axis
-! PRINT *, "EMC2 dndt: ", dndt_emc
-
 !!Compute dr/dt in m/s
 rdot=-dndt/((2*denm_pl)*4*z_pi*rp**2)
-! rdot_emc=-dndt_emc/((2*denm_pl)*4*z_pi*(1.5*1.0e-3)**2)
-! rdot_axis=-dndt_axis/((2*denm_pl)*4*z_pi*(1.5*(2*0.0005908328752337507))**2)
-
-! PRINT *, "rp, rp_axis, rp_emc: ", rp, 1.5*(2*0.0005908328752337507), 1.5*1.0e-3
-
-! PRINT *, "Tokamak drdt: ", rdot
-! PRINT *, "Tokamak axis drdt: ", rdot_axis
-! PRINT *, "EMC2 drdt: ", rdot_emc
-
-! PRINT *, "dndt: ", dndt
-! PRINT *, "rdot: ", rdot
-
 
 !!-------------------------------------------------------------------------------
 !!Cleanup and exit
@@ -2739,8 +2701,6 @@ REAL(KIND=rspec) :: &
 REAL(KIND=rspec) :: &
   dr(4)
 
-! PRINT *, "Entered RK4 stepping algorithm."
-
   !!-------------------------------------------------------------------------------
 !!Initialization
 !!-------------------------------------------------------------------------------
@@ -2758,15 +2718,11 @@ rp_min=1.0e-2*rpel_pl
 dt_min=1.0e-7
 check_loc=0
 
-! PRINT *, "Set maximum delta(n)/n, pellet size at that max, and the max ablation rate..."
 fntmax=(te-temin)/(z_eion_pl*2/3+temin)
-! PRINT *, "Max Dn/n = ", fntmax
 IF(fntmax <= 0.0) fntmax=0
 fnmax=MIN(20.0_rspec,fntmax)
 drp3=(3/(8*z_pi))*fnmax*dvol*(den/denm_pl)
 rp3=rp**3
-
-!!PRINT *, "Max Dn/n, pellet(max), and ablation rate (max) has been set!"
 
 IF(drp3 < rp3) THEN
 
@@ -2779,7 +2735,6 @@ ELSE
 ENDIF
 
 rdotmx=-(rp0-rpmin)/dt
-! PRINT *, "tnew: ", tnew
 !!-------------------------------------------------------------------------------
 !! PRINT *, "Advance pellet through time interval in cell using up to mstep time steps..."
 !!-------------------------------------------------------------------------------
@@ -2789,12 +2744,8 @@ step_loop: DO istep=1,mstep  !!Over time steps
   rps=rp
   nstep=nstep+1
 
-  ! PRINT *, "Iteration: ", istep
-
   !!Employ 4th order Runge-Kutta scheme for each step
   DO i=1,4 !!Over RK steps
-
-    ! PRINT *, "ii: ", i
 
     !!Adiabatic self-limiting ablation for large perturbations
     dden=2*denm_pl*4*z_pi/3/dvol*(rp0**3-rps**3)
@@ -2857,7 +2808,6 @@ step_loop: DO istep=1,mstep  !!Over time steps
       !!Parks hydrogenic model for arbitrary heating coef Q
       CALL PELLET_PARKSQ(rps,tes,dens, &
                         rdot)
-      ! PRINT *, "CALLED PELLET PARKSQ."
 
     !!Impurity pellets
     ELSEIF(k_pel_pl == 10) THEN
@@ -2972,10 +2922,6 @@ step_loop: DO istep=1,mstep  !!Over time steps
   ! dts=tnew-t
   dts=MAX(tnew-t,dt_min)
 
-
-  ! check_loc = dden / (den*dvol)
-  ! PRINT *, "Local density change: ", check_loc
-
   IF((dts <= dt_min   ) .OR. &
      (rp  <= rp_min)) THEN
     PRINT *, "======================================================="
@@ -2996,8 +2942,6 @@ ENDDO step_loop
 iflag=1
 message='PELLET_RK4/ERROR(2):exceeded max iterations'
 ! ENDIF
-
-! PRINT *, "message: ", message
 
 !!-------------------------------------------------------------------------------
 !!Cleanup and exit
