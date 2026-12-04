@@ -38,4 +38,4 @@ Python/
 # Ignore local doc files
 ./documentation/pellet_docs/
 
-./examples/
+examples/
