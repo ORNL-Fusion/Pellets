@@ -15,11 +15,14 @@
 !                   This is only required for k_readd = 1 
 !  cn_device  :     Name of device for pellet experiment [character]
 !                   E.g., D3D, JET etc...
+!  cn_log     :     Level of output detail [in hospital]
+!                   [options to be listed]
 !--------------------------------------------------!
   cn_runid   = 'D3D_VMEC_test'
   cn_eq      = 'wout_test.txt'
   cn_prof    = 'p164661.03605_784'
   cn_device  = 'D3D'
+  cn_log     = 'info'
 !--------------------------------------------------!
 ! Various options and switches
 !--------------------------------------------------!
@@ -58,6 +61,11 @@
 !                   = 1    on
 !  k_ped      :     Switch for pedestal Te model
 !                   = 1    on 
+!  k_drift    :     Switch for grad-B drift ad-hoc scaling model
+!                   = 0    no grad-B drift
+!                   = 1    Parks grad-B drift [in hospital]
+!                   = 2    DIII-D grad-B drift
+!                   = 3    HPI2 grad-B drift
 !                        
 !--------------------------------------------------!
   k_equil  = 1
@@ -66,6 +74,7 @@
   k_seg_p  = 0
   k_prl    = 0
   k_ped    = 1
+  k_drift  = 0
 !--------------------------------------------------!
 ! Grid
 !--------------------------------------------------!
@@ -201,11 +210,4 @@
   prlq0      = 1.0
   prlqa      = 4.0
   prlqf      = 1.5
-!--------------------------------------------------!
-! Drift scaling terms
-!--------------------------------------------------!
-  k_drift  = 0
-  alpha    = 0
-  kappa    = 0
-  lam      = 0
 /
