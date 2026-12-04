@@ -110,20 +110,12 @@ INTEGER :: &
 REAL(KIND=rspec) :: &
   dum
 
-CHARACTER(len=256) :: line
-
 !-------------------------------------------------------------------------------
 !Initialization
 !-------------------------------------------------------------------------------
 !Null output
 iflag=0
 message=''
-
-!Open the EQDSK file
-OPEN(UNIT=nin, &
-     STATUS='old', & 
-     FILE=cnin, &
-     FORM='formatted')
 
 !-------------------------------------------------------------------------------
 !Read the EQDSK file
@@ -204,9 +196,6 @@ rhop_x(1:nx_xy)=(psi_x(1:nx_xy)-psi_x(1))/(psi_x(nx_xy)-psi_x(1))
 !Cleanup and exit
 !-------------------------------------------------------------------------------
 9999 CONTINUE
-
-!Close the EQDSK file
-CLOSE(unit=nin)
 
 END SUBROUTINE READ_EFIT_EQDSK
 

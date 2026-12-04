@@ -215,20 +215,20 @@ IF(c_nout == 'sum') THEN
 
 !Names
     cdum(1)='              i'
-    cdum(2:6)=n(5*(j-1)+1:5)
+    cdum(2:6)=n(5*(j-1)+1:5*j)
     CALL WRITE_LINE(nout,l,0,0)
     CALL WRITE_C(nout,6,cdum,15)
 
 !Units
     cdum(1)='              -'
-    cdum(2:6)=u(5*(j-1)+1:5)
+    cdum(2:6)=u(5*(j-1)+1:5*j)
     CALL WRITE_C(nout,6,cdum,15)
 
 !Values
     DO i=1,nx
 
       idum(1)=i
-      rdum(1:5)=v(i,5*(j-1)+1:5)
+      rdum(1:5)=v(i,5*(j-1)+1:5*j)
       CALL WRITE_IR(nout,1,idum,5,rdum,15,2)
 
     ENDDO

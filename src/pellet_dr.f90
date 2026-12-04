@@ -16,6 +16,7 @@ USE TRACK_MOD
 USE WRITE_MOD
 USE EQDSK_MOD
 use DRIFTS_MOD
+USE PELLET_LOG_MOD
 IMPLICIT NONE
 
 !-------------------------------------------------------------------------------
@@ -69,7 +70,11 @@ INTEGER :: &
   nprlcld,             & !number of cloudlets to be used in PRL modeling
   iprlcld,             & !id number of cloudlet to output PRL diagnostic data
   k_prl,               & !switch to use PRL deposition model, 1=on
-  k_drift,             &
+  k_drift,             & !switch to choose grad-B drift model
+                         !=0    no drift
+                         !=1    Parks drift (not used)
+                         !=2    DIII-D drift 
+                         !=3    HPI2 drift
   shift_flag,          & !deprecated: retained only for old namelist compatibility
   k_ped                  !switch for pedestal Te model, 1= on
 
@@ -134,17 +139,10 @@ REAL(KIND=rspec) :: &
   beta_ratio,          &
   Sigma_0,c_0_bar,     &
   Psi_int,             &  
-  alpha,               &
-  kappa,               &
-  lam,                 &
-  DelR,                &
-  Del_drift,           &
-  rhor_check,          &
   prlqf                  !PRL q profile exponent q(r) = (qa-q0) + q0*(1-(r/a)^qf)
 
-LOGICAL :: &
-  output                 ! .true. : will write print statements to output file
-                         ! .false.: no additional (debug) print statements
+CHARACTER(len=8) :: &
+  level
 
 
 !-------------------------------------------------------------------------------
@@ -152,17 +150,17 @@ LOGICAL :: &
 LOGICAL :: &
   l_fa,l_fb(3)
 
-CHARACTER(len=45) :: &
+CHARACTER(len=256) :: &
   cn_msg,cn_sum,cn_tmp,cn_out
 
-CHARACTER(len=120) :: &
-  label,message
+CHARACTER(len=512) :: &
+  label,message,iomsg_text,log_text
 
 CHARACTER(len=1) :: &
   cb
 
 INTEGER :: &
-  n_msg,n_sum,n_tmp,n_out,ped_loc
+  n_msg,n_sum,n_tmp,n_out,n_eq,ped_loc,ios,close_ios
 
 INTEGER :: &
   i,i0,idum(5),ii,j,jj,kk,n,n_c,n_p,nc,nefmax,nf,iflag, &
@@ -180,7 +178,7 @@ INTEGER, PARAMETER :: &
 REAL(KIND=rspec) :: &
   drp,drso,frpen,fvpen,hnorm,pel_ions,ptemp,q1,raxis,rpen,rsoff,rtot, &
   rdum(5),r_flx(3),r_cyl(3),rseg_c(3,2),volp,volpen,dndlv(4,5),dndlh(4,5), &
-  timndl(4),vR,vZ,alph,dvR,dvZ
+  timndl(4),vR,vZ,alph,dvR,dvZ,Del_drift,alpha,DelR,kappa,lam,rhor_check
 
 REAL(KIND=rspec), ALLOCATABLE :: &
   cur_rm(:),den_r(:),dvol_r(:),pden_r(:),rho_r(:),rho_rm(:),te_r(:), &
@@ -236,8 +234,7 @@ NAMELIST/indata/cn_eq,cn_prof, cn_runid, cn_device, &
                 pb,px_hb,qx_hb,amu_b,eb0,amu_i,dn01,rl_dn0, &
                 pa,px_ha,qx_ha, k_prl, nprlcld, iprlcld, &
 				        pedte, pedne, pedwid, k_ped, fpelprl, prlinjang, prlq0, prlqa, prlqf, &
-                k_drift, shift_flag, output
-
+                k_drift, shift_flag, level
 
 !-------------------------------------------------------------------------------
 !Initialization
@@ -318,10 +315,6 @@ prlinjang=0
 prlq0=0
 prlqa=0
 prlqf=0
-alpha=0
-kappa=0
-lam=0
-output=.true.
 
 
 beta_inf=0
@@ -338,59 +331,93 @@ vZ=0
 alph=0
 dvR=0
 dvZ=0
+Del_drift=0
 
 !-------------------------------------------------------------------------------
 !Set the input namelist unit, open, read and close file
 !-------------------------------------------------------------------------------
+CALL LOG_SECTION(LOG_INFO, 'READ INPUT FILE')
+
 n_tmp=100
 cn_tmp='./nml_pellet.dat'
+
+CALL LOG_MSG(LOG_DEBUG, 'PELLET_DR', &
+                  'Opening input namelist: '//TRIM(cn_tmp))
+
 OPEN(UNIT=n_tmp, &
      FILE=cn_tmp, &
      STATUS='old', &
-     ACCESS='sequential')
+     ACCESS='sequential', &
+     ACTION='read', &
+     FORM='formatted', &
+     IOSTAT=ios, &
+     IOMSG=iomsg_text)
 
-READ(n_tmp,indata)
-
-CLOSE(UNIT=n_tmp)
-
-IF(output) THEN
-  n_out = 17
-  cn_out = 'pellet.out'
-  OPEN(UNIT=n_out, &
-      FILE=cn_out, &
-      STATUS='unknown', &
-      FORM='formatted')
+IF(ios /= 0) THEN
+  CALL LOG_MSG(LOG_ERROR, 'PELLET_DR', &
+                    TRIM(iomsg_text))
+  ERROR STOP 1
 ENDIF
+
+CALL LOG_MSG(LOG_DEBUG, 'PELLET_DR', 'Reading namelist group INDATA')
+
+READ(UNIT=n_tmp, &
+      NML=indata, &
+      IOSTAT=ios, &
+      IOMSG=iomsg_text)
+
+IF(ios /= 0) THEN
+  CALL LOG_MSG(LOG_ERROR, 'PELLET_DR', &
+               'Cannot read INDATA from '//TRIM(cn_tmp)//': '// &
+               TRIM(iomsg_text))
+
+  CLOSE(n_tmp, IOSTAT=close_ios)
+  ERROR STOP 1
+ENDIF
+
+CLOSE(n_tmp, &
+      IOSTAT=ios, &
+      IOMSG=iomsg_text)
+
+IF(ios /= 0) THEN
+  CALL LOG_MSG(LOG_WARNING, 'PELLET_DR', &
+               'Problem closing '//TRIM(cn_tmp)//': '//TRIM(iomsg_text))
+ENDIF
+
+CALL LOG_SET_LEVEL(level)
+
+CALL LOG_MSG(LOG_INFO, 'PELLET_DR', &
+             'Successfully read input from '//TRIM(cn_tmp))
 
 !-------------------------------------------------------------------------------
 ! Set obnoxious output message
 !-------------------------------------------------------------------------------
 
 
-IF (output) THEN
-    WRITE(n_out,'(A)') '================================================================================'
-    WRITE(n_out,'(A)') '                        ___    ____    _   _   _                                '
-    WRITE(n_out,'(A)') '                       / _ \  |  _  \ | \ | | | |                               '
-    WRITE(n_out,'(A)') '                      | | | | | ( )_/ |  \| | | |                               '
-    WRITE(n_out,'(A)') '                      | |_| | | |\ \  | |\  | | |___                            '
-    WRITE(n_out,'(A)') '                       \___/  |_| \_\ |_| \_| |_____|                           '
-    WRITE(n_out,'(A)') '                                                                                '
-    WRITE(n_out,'(A)') '            _____     ______   _        _        ______   _______               '
-    WRITE(n_out,'(A)') '           |  __ \   |  ____| | |      | |      |  ____| |__   __|              '
-    WRITE(n_out,'(A)') '           | |__) |  | |__    | |      | |      | |__       | |                 '
-    WRITE(n_out,'(A)') '           |  ___/   |  __|   | |      | |      |  __|      | |                 '
-    WRITE(n_out,'(A)') '           | |       | |____  | |____  | |____  | |____     | |                 '
-    WRITE(n_out,'(A)') '           |_|       |______| |______| |______| |______|    |_|                 '
-    WRITE(n_out,'(A)') '                                                                                '
-    WRITE(n_out,'(A)') '                   O R N L   P E L L E T   O U T P U T                          '
-    WRITE(n_out,'(A)') '================================================================================'
-    WRITE(n_out,'(A)') '                   !!!!   Welcome to ORNL PELLET    !!!!                        '
-    WRITE(n_out,'(A)') '================================================================================'
-    ! WRITE(n_out,'(A)') ' Some very cool definitely suave descriptive words about what this              '
-    ! WRITE(n_out,'(A)') ' implementation of the PELLET algorithm does :)                                 '
-    WRITE(n_out,'(A)') '================================================================================'
-    WRITE(n_out,'(///)')
-END IF
+! IF (output) THEN
+!     WRITE(n_out,'(A)') '================================================================================'
+!     WRITE(n_out,'(A)') '                        ___    ____    _   _   _                                '
+!     WRITE(n_out,'(A)') '                       / _ \  |  _  \ | \ | | | |                               '
+!     WRITE(n_out,'(A)') '                      | | | | | ( )_/ |  \| | | |                               '
+!     WRITE(n_out,'(A)') '                      | |_| | | |\ \  | |\  | | |___                            '
+!     WRITE(n_out,'(A)') '                       \___/  |_| \_\ |_| \_| |_____|                           '
+!     WRITE(n_out,'(A)') '                                                                                '
+!     WRITE(n_out,'(A)') '            _____     ______   _        _        ______   _______               '
+!     WRITE(n_out,'(A)') '           |  __ \   |  ____| | |      | |      |  ____| |__   __|              '
+!     WRITE(n_out,'(A)') '           | |__) |  | |__    | |      | |      | |__       | |                 '
+!     WRITE(n_out,'(A)') '           |  ___/   |  __|   | |      | |      |  __|      | |                 '
+!     WRITE(n_out,'(A)') '           | |       | |____  | |____  | |____  | |____     | |                 '
+!     WRITE(n_out,'(A)') '           |_|       |______| |______| |______| |______|    |_|                 '
+!     WRITE(n_out,'(A)') '                                                                                '
+!     WRITE(n_out,'(A)') '                   O R N L   P E L L E T   O U T P U T                          '
+!     WRITE(n_out,'(A)') '================================================================================'
+!     WRITE(n_out,'(A)') '                   !!!!   Welcome to ORNL PELLET    !!!!                        '
+!     WRITE(n_out,'(A)') '================================================================================'
+!     ! WRITE(n_out,'(A)') ' Some very cool definitely suave descriptive words about what this              '
+!     ! WRITE(n_out,'(A)') ' implementation of the PELLET algorithm does :)                                 '
+!     WRITE(n_out,'(A)') '================================================================================'
+!     WRITE(n_out,'(///)')
+! END IF
 
 
 !-------------------------------------------------------------------------------
@@ -520,10 +547,12 @@ ALLOCATE(cur_rm(n), &
   rpel_cyl_r(:,:)=0
   rpel_cyl_drift_r(:,:)=0
 
-IF(output) THEN
-  WRITE(n_out,*) "*******************************************************************************"
-  WRITE(n_out,*) "* Creating normalized rho grid with ", n, " points and...                    *"
-ENDIF
+! IF(output) THEN
+!   WRITE(n_out,*) "*******************************************************************************"
+!   WRITE(n_out,*) "* Creating normalized rho grid with ", n, " points and...                    *"
+! ENDIF
+
+CALL LOG_SECTION(LOG_INFO, 'GRID SETUP')
 
 !Set cell grid sizes and first node outside core (ghost or SOL)
 IF(ncsol == 0) THEN
@@ -545,9 +574,6 @@ ENDIF
 
 !Main grid
 !Core
-IF(output .and. ncsol == 0) THEN
-  WRITE(n_out,*) "* ...WITHOUT SOL                                                            *"
-ENDIF
 rho_r(1:ncplas)=(/ (i-1,i=1,ncplas) /)*drp
 drp_arr(1:ncplas)=drp
 
@@ -556,11 +582,6 @@ IF(ncsol /= 0) THEN
 
   rho_r(ncplas+2:n)=rho_r(ncplas+1)+(/ (i,i=1,ncsol) /)*drso
   drp_arr=drso
-  IF(output) THEN
-    WRITE(n_out,*) "* ...WITH SOL                                                               *"
-    WRITE(n_out,*) "* SOL thickness: ", dsol, "                                                 *"
-    WRITE(n_out,*) "* Additional points: ", ncsol, "                                            *"
-  ENDIF
 
 ENDIF
 
@@ -573,22 +594,49 @@ DO i=2,n !Over radial nodes
 
 ENDDO !Over radial nodes
 
+IF(LOG_ENABLED(LOG_INFO)) THEN
+  WRITE(log_text,'(a)') &
+        'Finished grid setup.'
+  CALL LOG_MSG(LOG_INFO,'PELLET_DR', &
+        log_text)
+ENDIF
+IF(LOG_ENABLED(LOG_DEBUG)) THEN
+  WRITE(log_text,'(a,i0)') &
+        'Points in rho grid (n): ',n
+  CALL LOG_MSG(LOG_DEBUG,'PELLET_DR', &
+        log_text)
+  WRITE(log_text,'(a,es14.6,a,i0)') &
+        'SOL thickness (dsol): ',dsol,', with points (ncsol): ',ncsol
+  CALL LOG_MSG(LOG_DEBUG,'PELLET_DR', &
+        log_text)
+ENDIF
+
 !-------------------------------------------------------------------------------
 !Set up MHD equilibrium information
 !-------------------------------------------------------------------------------
-IF(output) THEN
-  WRITE(n_out,*) "*******************************************************************************"
-  WRITE(n_out,*) "* Equilibrium flag k_equil = ", k_equil, "                                    *"
-ENDIF
+CALL LOG_SECTION(LOG_INFO, 'MHD EQUILIBRIUM/GEOMETRY')
 
 IF(k_equil == 0 .OR. &
    k_equil == 1) THEN
+
+  IF(LOG_ENABLED(LOG_INFO)) THEN
+    IF(k_equil == 0) THEN
+      WRITE(log_text, '(a)') &
+      'Constructing simple equilibrium from parameters in nml_pellet.dat.'
+      CALL LOG_MSG(LOG_INFO, 'PELLET_DR',log_text)
+    ELSE IF(k_equil == 1) THEN
+      WRITE(log_text, '(a,a)') &
+      'Reading inverse coordinate data using AJAX from file: ', cn_eq
+      CALL LOG_MSG(LOG_INFO, 'PELLET_DR',log_text)
+    ENDIF
+  ENDIF
 
   !AJAX option for MHD equilibrium interface
   IF(k_equil == 1) THEN
 
     !Open data file for reading
-    OPEN(UNIT=n_tmp, &
+    ! n_eq=33
+    OPEN(NEWUNIT=n_eq, &
          FILE=cn_eq, &
          STATUS='old', &
          ACCESS='sequential')
@@ -600,7 +648,7 @@ IF(k_equil == 0 .OR. &
 
   DO WHILE(ABS(ptemp-1.0) > 1.0e-3)
 
-    CALL SETUP_AJAX(k_equil,n_tmp,r0,a0,s0,e0,e1,d1,bt0,q0,q1,ncplas+1,rho_rm, &
+    CALL SETUP_AJAX(k_equil,n_eq,r0,a0,s0,e0,e1,d1,bt0,q0,q1,ncplas+1,rho_rm, &
                     nrho_ajax,ntheta_ajax,nzeta_ajax, &
                     iflag,message)
 
@@ -645,45 +693,32 @@ IF(k_equil == 0 .OR. &
 
   ENDDO
 
-  IF(k_equil == 1) CLOSE(UNIT=n_tmp)
+
+
+  IF(k_equil == 1) CLOSE(n_eq)
 
 ELSEIF(k_equil == 2) THEN
 
-  IF(output) THEN
-    WRITE(n_out,*) "*******************************************************************************"
-    WRITE(n_out,*) "* ---> READ EQUILIBRIUM INFO FROM EQDSK                                       *"
-    WRITE(n_out,*) "*******************************************************************************"
-    WRITE(n_out,*) "Reading from              : ", cn_eq
+  IF(LOG_ENABLED(LOG_INFO)) THEN
+    WRITE(log_text, '(a,a)') &
+    'Reading inverse coordinate data using AJAX from file: ', cn_eq
+    CALL LOG_MSG(LOG_INFO, 'PELLET_DR',log_text)
   ENDIF
 
   !Open data file for reading
-  OPEN(UNIT=n_tmp, &
-       FILE=cn_eq, &
-       STATUS='old', &
-       ACCESS='sequential')
 
-  CALL PELLET_EFIT(n_tmp,cn_eq,ncplas+1,rho_rm, &
+  OPEN(NEWUNIT=n_eq, &
+       FILE=cn_eq, &
+       ACTION='read', &
+       STATUS='old', &
+       ACCESS='sequential', &
+       IOSTAT=ios, &
+       IOMSG=iomsg_text)
+
+  CALL PELLET_EFIT(n_eq,cn_eq,ncplas+1,rho_rm, &
                    r0,a0,bt0,s0,e0,e1,d1,q0,q1,iflag,message)
 
-  CLOSE(UNIT=n_tmp)
-
-  IF(output) THEN
-    WRITE(n_out,*) "... all done!"
-    WRITE(n_out,*) "*******************************************************************************"
-    WRITE(n_out,*) "* PARAMETERS READ FROM EQDSK FILE                                             *"
-    WRITE(n_out,*) "*******************************************************************************"
-    WRITE(n_out,*) "Major radius r0           : ", r0, " [m]"
-    WRITE(n_out,*) "Minor radius a0           : ", a0, " [m]"
-    WRITE(n_out,*) "Toroidal B field bt0      : ", bt0, " [T]"
-    WRITE(n_out,*) "Axis shift s0             : ", s0, " [-]"
-    WRITE(n_out,*) "Elongation at axis e0     : ", e0, " [-]"
-    WRITE(n_out,*) "Elongation at edge e1     : ", e1, " [-]"
-    WRITE(n_out,*) "Triangularity at edge d1  : ", d1, " [-]"
-    WRITE(n_out,*) "Safety factor at axis q0  : ", q0, " [-]"
-    WRITE(n_out,*) "Safety factor at edge q1  : ", q1, " [-]"
-    WRITE(n_out,*) "*******************************************************************************"
-    WRITE(n_out,'(///)') 
-  ENDIF
+  CLOSE(UNIT=n_eq)
 
   !Check messages
   IF(iflag /= 0) THEN
@@ -693,13 +728,6 @@ ELSEIF(k_equil == 2) THEN
     iflag=0
     message=''
 
-  ENDIF
-
-  IF(output) THEN
-    WRITE(n_out,*) "*******************************************************************************"
-    WRITE(n_out,*) "* CALLING SETUP_AJAX MODULE                                                   *"
-    WRITE(n_out,'(///)')
-    WRITE(n_out,*) "* SETUP_AJAX sets up the equilibrium information for AJAX                     *"
   ENDIF
 
   CALL SETUP_AJAX(k_equil,n_tmp,r0,a0,s0,e0,e1,d1,bt0,q0,q1,ncplas+1,rho_rm, &
@@ -710,31 +738,28 @@ ELSEIF(k_equil == 2) THEN
   IF(iflag /= 0) THEN
 
     CALL WRITE_LINE(n_msg,message,1,1)
+    CALL LOG_MSG(LOG_WARNING,'PELLET_DR','Equilibrium setup iflag /= 0.')
     IF(iflag > 0) GOTO 9999
     iflag=0
     message=''
 
   ENDIF
 
-  IF(output) THEN
-    IF(iflag == 0) THEN
-      WRITE(n_out,*) "* ...                                                                         *"
-      WRITE(n_out,*) "* SETUP_AJAX exited normally.                                                 *"
-      WRITE(n_out,*) "*******************************************************************************"
-      WRITE(n_out,'(///)') 
-    ENDIF
-  ENDIF
-
-
 ELSE
 
   !Illegal choice of k_equil
   iflag=1
+
+  WRITE(log_text, '(a,i0,a)') &
+    'Illegal choice of k_equil (=', k_equil, '), please use (0,1,2).'
+  CALL LOG_MSG(LOG_ERROR,'PELLET_DR',log_text)
   message='PELLET_DR/ERROR:illegal k_equil (use 0,1,2)'
   CALL WRITE_LINE(n_msg,message,1,1)
   GOTO 9999
 
 ENDIF
+
+CALL LOG_EQ(r0,a0,bt0,s0,e0,e1,d1,q0,q1)
 
 !Get geometric quantities
 iflag=0
@@ -751,45 +776,13 @@ IF(iflag /= 0) THEN
 
 ENDIF
 
-!-------------------------------------------------------------------------------
-!Plasma profiles
-!-------------------------------------------------------------------------------
-IF(output) THEN
-  WRITE(n_out,*) "*******************************************************************************"
-  WRITE(n_out,*) "* Plasma profiles flag k_readd = ", k_readd, "                                *"
-ENDIF
+CALL LOG_SECTION(LOG_INFO, 'PLASMA PROFILES')
 
 IF(k_readd == 1) THEN
-
-  IF(output) THEN
-    WRITE(n_out,*) "*******************************************************************************"
-    WRITE(n_out,*) "* READING PLASMA PROFILES FROM FILE                                           *"
-    WRITE(n_out,*) "*******************************************************************************"
-    WRITE(n_out,*) "Reading from                 : ", cn_prof
-  ENDIF
-
+  
   !Get electron profiles from file
   CALL READ_PELLET_PRO(n_tmp,cn_prof,n,rho_r, &
                        den_r,te_r,iflag,message)
-
-  IF(output) THEN
-    IF(ANY(den_r <= 0.0).OR.ANY(te_r <= 0.0)) THEN
-      WRITE(n_out,*) "Density or temperature array has value <= 0.0."
-    ELSE
-      WRITE(n_out,*) "... all done! :D"
-      WRITE(n_out,*) "*******************************************************************************"
-      WRITE(n_out,*) "* PROFILE PARAMETERS                                                          *"
-      WRITE(n_out,*) "*******************************************************************************"
-      WRITE(n_out,*) "Central electron temperature te0     : ", te_r(1), " [keV]"
-      WRITE(n_out,*) "Separatrix electron temperature te1  : ", te_r(n), " [keV]"
-      WRITE(n_out,*) "Central electron density ne0         : ", den_r(1), " [1/m**3]"
-      WRITE(n_out,*) "Separatrix electron density ne1      : ", den_r(n), " [1/m**3]"
-      WRITE(n_out,*) "Pedestal location rho                : ", rho_r(59), " [-]"
-      WRITE(n_out,*) "Pedestal electron temperature teped  : ", te_r(59), " [keV]"
-      WRITE(n_out,*) "*******************************************************************************"
-      WRITE(n_out,'(///)') 
-    ENDIF
-  ENDIF
 
 ELSE
 
@@ -797,7 +790,6 @@ ELSE
   !Core
   te_r(1:ncplas)=te1+(te0-te1)*(1.0-rho_r(1:ncplas)**px_te)**qx_te
   den_r(1:ncplas)=den1+(den0-den1)*(1.0-rho_r(1:ncplas)**px_den)**qx_den
-
 
 !
 ! Pedestal profile for Te and ne
@@ -850,6 +842,18 @@ ELSE
   ENDDO
 
 ENDIF
+
+IF(k_readd == 0) THEN
+  WRITE(log_text, '(a,a)') &
+    'Constructing plasma profiles from parameters in file: ', cn_tmp
+  CALL LOG_MSG(LOG_INFO, 'PELLET_DR',log_text)
+ELSE IF(k_readd == 1) THEN
+  WRITE(log_text, '(a,a)') &
+    'Reading plasma profiles from file: ', cn_prof
+  CALL LOG_MSG(LOG_INFO, 'PELLET_DR',log_text)
+ENDIF
+
+CALL LOG_PROF(te_r(1),te_r(n),den_r(1),den_r(n),rho_r(59),te_r(59))
 
 !------------------------------------------------------------------------------
 !Fast ion species
@@ -1031,17 +1035,14 @@ ALLOCATE(irho_p(6*n), &
   flx_check(:)=0
   cyl_check(:)=0
 
-rho_temp(1,:)=rho_r
-rho_temp(2,:)=-0.75*z_pi
-
-DO ii=1,(n)
-  CALL AJAX_FLX2CYL(rho_temp(1:3,ii),rho2r_temp(1:3,ii),iflag,message)
-ENDDO
-
 vR = rseg_p(1,2) - rseg_p(1,1)
 vZ = rseg_p(3,2) - rseg_p(3,1)
 alpha = ATAN2(vZ,vR)
 
+CALL LOG_SECTION(LOG_INFO, 'TRACK module')
+
+CALL LOG_MSG(LOG_INFO, 'PELLET_DR', &
+             'Entering TRACK module.')
 !Get pellet path
 CALL TRACK(n,rho_rm,2,rseg_p, &
            n_p,irho_p,s_p,iflag,message, &
@@ -1049,6 +1050,11 @@ CALL TRACK(n,rho_rm,2,rseg_p, &
            IZONE_INT=izone_p, &
            RCYL_INT=rcyl_p, &
            RFLX_INT=rflx_p)
+
+ALLOCATE(idxMin(1))
+idxMin(:)=0
+
+idxMin = MINLOC(rflx_p(1,1:n_p))
 
 lam = rflx_p(1,idxMin(1))
 kappa = e1
@@ -1066,6 +1072,8 @@ ENDIF
 !-------------------------------------------------------------------------------
 !Call PELLET
 !-------------------------------------------------------------------------------
+CALL LOG_SECTION(LOG_INFO, 'PELLET')
+CALL LOG_MSG(LOG_INFO,'PELLET_DR','Entering PELLET module.')
 CALL PELLET(k_pel,amu_pel,r_pel,v_pel,nc,den_r,te_r,n_p-1,izone_p,s_p, &
             pden_r,iflag,message, &
             NF=nf, &
@@ -1108,112 +1116,92 @@ IF(iflag /= 0) THEN
 
 ENDIF
 
-IF(output) THEN
-  WRITE(n_out,*) "*******************************************************************************"
-  WRITE(n_out,*) "* gradB drift flag k_drift = ", k_drift, "                                    *"
+CALL LOG_SECTION(LOG_INFO,'DRIFT')
+
+IF (K_DRIFT == 0) THEN
+
+  WRITE(log_text, '(a)') &
+    'No grad-B drift scaling included.'
+  CALL LOG_MSG(LOG_INFO,'PELLET_DR',log_text)
+
+ELSE IF (K_DRIFT == 2) THEN
+
+  ped_loc = 185
+
+  CALL BAYLOR_DRIFT(bt0,te_r(1)*1.0e3,te_r(ped_loc)*1.0e3,r_pel*1.0e1,q1, &
+                      Del_drift)
+
+  ! IF(output) THEN
+
+  !   WRITE(n_out,*) "* DIII-D DRIFT SCALING, L.R. Baylor etal 2007 Nucl.Fusion 47 1598             *"
+  !   WRITE(n_out,*) "* Eq (2): Delta R ~ B^(-0.15)*Te0^(-0.13)*Teped^(0.5)*r_pel^(0.76)*qa^(-0.15) *"
+  !   WRITE(n_out,*) "*******************************************************************************"
+  !   WRITE(n_out,*) "*******************************************************************************"
+  !   WRITE(n_out,*) "* PARAMETERS USED IN DRIFT SCALING                                            *"
+  !   WRITE(n_out,*) "*******************************************************************************"
+  !   WRITE(n_out,*) "Magnetic field B                       : ", bt0, " [T]"
+  !   WRITE(n_out,*) "Central electron temperature Te0       : ", te_r(1)*1.0e3, " [eV]"
+  !   WRITE(n_out,*) "Pedestal electron temperature Teped    : ", te_r(ped_loc)*1.0e3, " [eV]"
+  !   WRITE(n_out,*) "Pellet radius r_ped                    : ", r_pel*1.0e1, " [cm]"
+  !   WRITE(n_out,*) "Edge safety factor q                   : ", q1, " [-]"
+  !   WRITE(n_out,*) "*******************************************************************************"
+
+  !   WRITE(n_out,*) "Drift distance in major radius Delta R : ", Del_drift, " [m]"
+
+  ! ENDIF
+
+ELSE IF (K_DRIFT == 3) THEN
+  
+  CALL HPI2_DRIFT(v_pel,r_pel*1.0e3,den_r(1)*1.0e-19,te_r(1),ALPHA,LAM, &
+                  a0,r0,bt0,KAPPA,Del_drift)
+                  
+  ! IF(output) THEN
+
+  !   WRITE(n_out,*) "* HPI2 DRIFT SCALING, Köchl, Florian, et al. EUROfusion Preprint              *"
+  !   WRITE(n_out,*) "*                     EFDA-JET-PR (12) 57 (2012)                              *"
+  !   WRITE(n_out,*) "* Eq (7.1): Delta R ~ C1*((v_p/100)**C2)*(r_p**C3)*(ne0**C4)*(Te0**C5)        *"
+  !   WRITE(n_out,*) "*           *((ABS(ABS(alpha) - C6)+C8)**C7)*((1.0 - Lambda)**C9)             *" 
+  !   WRITE(n_out,*) "*           *(a0**C10)*(R0**C11)*(B0**C12)*(kappa**C13)                       *"
+  !   WRITE(n_out,*) "* See Table 4 for C1-13 coefficients.                                         *"
+  !   WRITE(n_out,*) "*******************************************************************************"
+  !   WRITE(n_out,*) "*******************************************************************************"
+  !   WRITE(n_out,*) "* PARAMETERS USED IN DRIFT SCALING                                            *"
+  !   WRITE(n_out,*) "*******************************************************************************"
+  !   WRITE(n_out,*) "Pellet velocity v_pel                  : ", v_pel, " [m/s]"
+  !   WRITE(n_out,*) "Pellet radius r_pel                    : ", r_pel*1.0e3, " [mm]"
+  !   WRITE(n_out,*) "Axis electron density den_r            : ", den_r(1)*1.0e-19, " [10**19 1/m**3]"
+  !   WRITE(n_out,*) "Axis electron temperature te_r         : ", te_r(1), " [eV]"
+  !   WRITE(n_out,*) "Pellet injection angle alpha           : ", ALPHA, " [rad]"
+  !   WRITE(n_out,*) "Impact parameter Lambda                : ", LAM, " [-]"
+  !   WRITE(n_out,*) "Minor radius a0                        : ", a0, " [m]"
+  !   WRITE(n_out,*) "Major radius r0                        : ", r0, " [m]"
+  !   WRITE(n_out,*) "Magnetic field B                       : ", bt0, " [-]"
+  !   WRITE(n_out,*) "Plasma elongation close to sep kappa   : ", KAPPA, " [-]"
+  !   WRITE(n_out,*) "*******************************************************************************"
+
+  !   WRITE(n_out,*) "Drift distance in major radius Delta R : ", Del_drift, " [m]"
+
+  ! ENDIF
+
+
 ENDIF
 
-! IF (PRESENT(K_DRIFT)) THEN
-IF (K_DRIFT .NE. 0) THEN
-
-  IF (output) THEN
-
-    WRITE(n_out,*) "*******************************************************************************"
-    WRITE(n_out,*) "* ENTERING DRIFT CALCULATION                                                  *"
-    WRITE(n_out,*) "*******************************************************************************"
-    
-
-  ENDIF
-
-
-  IF (K_DRIFT == 2) THEN
-
-    ped_loc = 185
-
-    CALL BAYLOR_DRIFT(bt0,te_r(1)*1.0e3,te_r(ped_loc)*1.0e3,r_pel*1.0e1,q1, &
-                        Del_drift)
-
-    IF(output) THEN
-
-      WRITE(n_out,*) "* DIII-D DRIFT SCALING, L.R. Baylor etal 2007 Nucl.Fusion 47 1598             *"
-      WRITE(n_out,*) "* Eq (2): Delta R ~ B^(-0.15)*Te0^(-0.13)*Teped^(0.5)*r_pel^(0.76)*qa^(-0.15) *"
-      WRITE(n_out,*) "*******************************************************************************"
-      WRITE(n_out,*) "*******************************************************************************"
-      WRITE(n_out,*) "* PARAMETERS USED IN DRIFT SCALING                                            *"
-      WRITE(n_out,*) "*******************************************************************************"
-      WRITE(n_out,*) "Magnetic field B                       : ", bt0, " [T]"
-      WRITE(n_out,*) "Central electron temperature Te0       : ", te_r(1)*1.0e3, " [eV]"
-      WRITE(n_out,*) "Pedestal electron temperature Teped    : ", te_r(ped_loc)*1.0e3, " [eV]"
-      WRITE(n_out,*) "Pellet radius r_ped                    : ", r_pel*1.0e1, " [cm]"
-      WRITE(n_out,*) "Edge safety factor q                   : ", q1, " [-]"
-      WRITE(n_out,*) "*******************************************************************************"
-
-      WRITE(n_out,*) "Drift distance in major radius Delta R : ", Del_drift, " [m]"
-
-    ENDIF
-
-  ENDIF
-
-  IF (K_DRIFT == 3) THEN
-
-
-    CALL HPI2_DRIFT(v_pel,r_pel*1.0e3,den_r(1)*1.0e-19,te_r(1),ALPHA,LAM, &
-                    a0,r0,bt0,KAPPA,Del_drift)
-                    
-    IF(output) THEN
-
-      WRITE(n_out,*) "* HPI2 DRIFT SCALING, Köchl, Florian, et al. EUROfusion Preprint              *"
-      WRITE(n_out,*) "*                     EFDA-JET-PR (12) 57 (2012)                              *"
-      WRITE(n_out,*) "* Eq (7.1): Delta R ~ C1*((v_p/100)**C2)*(r_p**C3)*(ne0**C4)*(Te0**C5)        *"
-      WRITE(n_out,*) "*           *((ABS(ABS(alpha) - C6)+C8)**C7)*((1.0 - Lambda)**C9)             *" 
-      WRITE(n_out,*) "*           *(a0**C10)*(R0**C11)*(B0**C12)*(kappa**C13)                       *"
-      WRITE(n_out,*) "* See Table 4 for C1-13 coefficients.                                         *"
-      WRITE(n_out,*) "*******************************************************************************"
-      WRITE(n_out,*) "*******************************************************************************"
-      WRITE(n_out,*) "* PARAMETERS USED IN DRIFT SCALING                                            *"
-      WRITE(n_out,*) "*******************************************************************************"
-      WRITE(n_out,*) "Pellet velocity v_pel                  : ", v_pel, " [m/s]"
-      WRITE(n_out,*) "Pellet radius r_pel                    : ", r_pel*1.0e3, " [mm]"
-      WRITE(n_out,*) "Axis electron density den_r            : ", den_r(1)*1.0e-19, " [10**19 1/m**3]"
-      WRITE(n_out,*) "Axis electron temperature te_r         : ", te_r(1), " [eV]"
-      WRITE(n_out,*) "Pellet injection angle alpha           : ", ALPHA, " [rad]"
-      WRITE(n_out,*) "Impact parameter Lambda                : ", LAM, " [-]"
-      WRITE(n_out,*) "Minor radius a0                        : ", a0, " [m]"
-      WRITE(n_out,*) "Major radius r0                        : ", r0, " [m]"
-      WRITE(n_out,*) "Magnetic field B                       : ", bt0, " [-]"
-      WRITE(n_out,*) "Plasma elongation close to sep kappa   : ", KAPPA, " [-]"
-      WRITE(n_out,*) "*******************************************************************************"
-
-      WRITE(n_out,*) "Drift distance in major radius Delta R : ", Del_drift, " [m]"
-
-    ENDIF
-
-
-  ENDIF
-
+IF(K_DRIFT .NE. 0) THEN
   CALL APPLY_DRIFTS(k_drift,ncplas,n,(n_p - 1),rho_r,rho_rm,izone_p,rcyl_p,rflx_p, &
                         pden_r,src_p,Del_drift,shifted_pro,message,iflag, &
                         DVOL_R=dvol_r,RPEL_EVT_P=rpel_evt_p,RPEL_R=rpel_r, &
                         RPEL_DRIFT_R=rpel_drift_r,RPEL_CYL_R=rpel_cyl_r, &
                         RPEL_CYL_DRIFT_R=rpel_cyl_drift_r)
+  WRITE(log_text, '(a,es14.6)') &
+    'Drift distance in major radius Delta R [m]: ', Del_drift
+  CALL LOG_MSG(LOG_INFO,'PELLET_DR',log_text)
+ENDIF
 
-  IF(iflag /= 0) THEN
-    CALL WRITE_LINE(n_msg,message,1,1)
-    IF(iflag > 0) GOTO 9999
-    iflag=0
-    message=''
-  ENDIF
-
-ELSE
-
-  IF (output) THEN
-
-    WRITE(n_out,*) "*******************************************************************************"
-    WRITE(n_out,*) "* NO GRADB DRIFT INCLUDED                                                     *"
-    WRITE(n_out,*) "*******************************************************************************"
-
-  ENDIF
-
+IF(iflag /= 0) THEN
+  CALL WRITE_LINE(n_msg,message,1,1)
+  IF(iflag > 0) GOTO 9999
+  iflag=0
+  message=''
 ENDIF
 
 !-------------------------------------------------------------------------------
@@ -1667,19 +1655,19 @@ valpro(:,npro)=rpel_cyl_r(3,:)
 npro=npro+1
 namepro(npro)='rpel_drift_r'
 unitpro(npro)='m'
-descpro(npro)='Drifted pellet radius on rho_t grid'
+descpro(npro)='Ablation-origin pellet radius of drifted source on rho_t grid'
 valpro(:,npro)=rpel_drift_r(:)
 
 npro=npro+1
 namepro(npro)='rpel_drift_R'
 unitpro(npro)='m'
-descpro(npro)='Source-weighted major radius for rpel_drift_r'
+descpro(npro)='Source-weighted deposition major radius for rpel_drift_r'
 valpro(:,npro)=rpel_cyl_drift_r(1,:)
 
 npro=npro+1
 namepro(npro)='rpel_drift_Z'
 unitpro(npro)='m'
-descpro(npro)='Source-weighted elevation for rpel_drift_r'
+descpro(npro)='Source-weighted deposition elevation for rpel_drift_r'
 valpro(:,npro)=rpel_cyl_drift_r(3,:)
 
 npro=npro+1
@@ -1728,14 +1716,14 @@ CALL WRITE_OUT1(n_sum,'sum',n,npro,valpro,namepro,unitpro, &
 !Print radial profiles to 1D data file
 n_tmp=20
 cn_tmp='1d_pellet_r'//cn_runid//'.dat'
-OPEN(UNIT=n_tmp, &
+OPEN(NEWUNIT=n_tmp, &
      FILE=cn_tmp, &
      STATUS='unknown', &
      FORM='formatted')
 
 CALL WRITE_OUT1(n_tmp,'1d',n,npro,valpro,namepro,unitpro,descpro,-1)
 
-CLOSE(UNIT=n_tmp)
+CLOSE(n_tmp)
 
 DEALLOCATE(valpro)
 
@@ -1822,14 +1810,14 @@ CALL WRITE_OUT1(n_sum,'sum',n_p,npro,valpro,namepro,unitpro,descpro,1, &
 !Print path profiles to 1D data file
 n_tmp=20
 cn_tmp='1d_pellet_p.dat'
-OPEN(UNIT=n_tmp, &
+OPEN(NEWUNIT=n_tmp, &
      FILE=cn_tmp, &
      STATUS='unknown', &
      FORM='formatted')
 
 CALL WRITE_OUT1(n_tmp,'1d',n_p,npro,valpro,namepro,unitpro,descpro,-1)
 
-CLOSE(UNIT=n_tmp)
+CLOSE(n_tmp)
 
 !-------------------------------------------------------------------------------
 !Exit
@@ -1956,5 +1944,3 @@ CLOSE(UNIT=nin)
 DEALLOCATE(xr,denxr,texr)
 
 END SUBROUTINE READ_PELLET_PRO
-
-

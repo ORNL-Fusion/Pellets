@@ -68,6 +68,7 @@ USE SPEC_KIND_MOD
 
 !For AJAX use direct calls
 USE AJAX_MOD
+USE PELLET_LOG_MOD
 
 IMPLICIT NONE
 
@@ -307,6 +308,8 @@ ELSE
 
   !Find radial starting radial zone or intersection
   LOOP_I: DO i=n_rho,1,-1 !Over radial nodes
+
+  
 
     ilo=i
 

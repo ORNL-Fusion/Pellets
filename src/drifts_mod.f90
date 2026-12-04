@@ -352,12 +352,14 @@ REAL(KIND=RSPEC), INTENT(IN), OPTIONAL :: DVOL_R(:),RPEL_EVT_P(:)
 REAL(KIND=RSPEC), INTENT(OUT), OPTIONAL :: RPEL_R(:),RPEL_DRIFT_R(:)
 REAL(KIND=RSPEC), INTENT(OUT), OPTIONAL :: RPEL_CYL_R(:,:),RPEL_CYL_DRIFT_R(:,:)
 
-INTEGER :: i,l,j,iold,jnew,i_depth,l_depth,jlo,jhi
+INTEGER :: i,l,j,iold,i_depth,l_depth,jlo,jhi
+INTEGER, ALLOCATABLE :: jlo_map(:),jhi_map(:)
 REAL(KIND=RSPEC) :: rho_edge,rho_axis,rho_depth_old,rho_depth_new
 REAL(KIND=RSPEC) :: eta,rho_new,particles,coord_w,depth_w,wlo,whi,drho
 REAL(KIND=RSPEC) :: old_cyl(3),new_cyl(3),old_flx(3),new_flx(3)
 REAL(KIND=RSPEC) :: cyl_evt(3),cyl_drift_evt(3),flx_evt(3)
-REAL(KIND=RSPEC), ALLOCATABLE :: part_old(:),part_new(:),mom_old(:),mom_new(:)
+REAL(KIND=RSPEC), ALLOCATABLE :: part_old(:),part_new(:),evt_part_old(:),evt_part_new(:)
+REAL(KIND=RSPEC), ALLOCATABLE :: mom_old(:),mom_new(:),rho_new_map(:),wlo_map(:),whi_map(:)
 REAL(KIND=RSPEC), ALLOCATABLE :: cyl_mom_old(:,:),cyl_mom_new(:,:)
 
 iflag = 0
@@ -370,38 +372,38 @@ IF(PRESENT(RPEL_CYL_DRIFT_R)) RPEL_CYL_DRIFT_R(:,:) = 0.0_RSPEC
 
 IF(.NOT.PRESENT(DVOL_R)) THEN
   iflag = 1
-  message = 'APPLY_DRIFTS: DVOL_R is required for conservative event remap'
+  message = 'APPLY_DRIFTS: DVOL_R is required for conservative source remap'
   RETURN
 ENDIF
 
-ALLOCATE(part_old(n),part_new(n),mom_old(n),mom_new(n), &
-         cyl_mom_old(3,n),cyl_mom_new(3,n))
-part_old(:)=0.0_RSPEC; part_new(:)=0.0_RSPEC
+ALLOCATE(part_old(n),part_new(n),evt_part_old(n),evt_part_new(n), &
+         mom_old(n),mom_new(n),cyl_mom_old(3,n),cyl_mom_new(3,n), &
+         jlo_map(n),jhi_map(n),rho_new_map(n),wlo_map(n),whi_map(n))
+part_old(:)=pden_r(1:n)*DVOL_R(1:n)
+part_new(:)=0.0_RSPEC
+evt_part_old(:)=0.0_RSPEC; evt_part_new(:)=0.0_RSPEC
 mom_old(:)=0.0_RSPEC;  mom_new(:)=0.0_RSPEC
 cyl_mom_old(:,:)=0.0_RSPEC; cyl_mom_new(:,:)=0.0_RSPEC
 
 rho_edge = rho_r(ncplas)
 rho_axis = rho_r(1)
 
-! Find innermost rho_t cell that actually receives source.
+! Find the innermost rho_t cell with source in the completed profile.
 i_depth = 0
 l_depth = 0
 rho_depth_old = HUGE(1.0_RSPEC)
 
-DO l=1,n_evt
-  iold = map_p(l)
-  IF(iold < 1 .OR. iold > n) CYCLE
-  IF(ABS(src_p(l)) <= TINY(1.0_RSPEC)) CYCLE
-
-  IF(iold <= ncplas .AND. rho_r(iold) < rho_depth_old) THEN
-    rho_depth_old = rho_r(iold)
-    i_depth = iold
-    l_depth = l
+DO i=1,ncplas
+  IF(ABS(part_old(i)) > TINY(1.0_RSPEC)) THEN
+    IF(rho_r(i) < rho_depth_old) THEN
+      rho_depth_old = rho_r(i)
+      i_depth = i
+    ENDIF
   ENDIF
 ENDDO
 
 IF(i_depth == 0) THEN
-  DEALLOCATE(part_old,part_new,mom_old,mom_new,cyl_mom_old,cyl_mom_new)
+  shifted_pro(:)=pden_r(:)
   RETURN
 ENDIF
 
@@ -415,7 +417,7 @@ DO l=1,n_evt
   IF(ABS(src_p(l)) <= TINY(1.0_RSPEC)) CYCLE
 
   particles = src_p(l)*DVOL_R(iold)
-  part_old(iold) = part_old(iold) + particles
+  evt_part_old(iold) = evt_part_old(iold) + particles
 
   IF(l+1 <= SIZE(rcyl_p,2)) THEN
     cyl_evt(:) = 0.5_RSPEC*(rcyl_p(:,l) + rcyl_p(:,l+1))
@@ -428,6 +430,7 @@ DO l=1,n_evt
   IF(PRESENT(RPEL_EVT_P)) mom_old(iold) = mom_old(iold) + particles*RPEL_EVT_P(l)
 
   IF(iold == i_depth) THEN
+    IF(l_depth == 0) l_depth = l
     coord_w = ABS(particles)
     old_cyl(:) = old_cyl(:) + coord_w*cyl_evt(:)
     depth_w = depth_w + coord_w
@@ -439,7 +442,6 @@ IF(depth_w > 0.0_RSPEC) THEN
 ELSE
   iflag = 1
   message = 'APPLY_DRIFTS: zero coordinate weight at deposition depth'
-  DEALLOCATE(part_old,part_new,mom_old,mom_new,cyl_mom_old,cyl_mom_new)
   RETURN
 ENDIF
 
@@ -451,7 +453,6 @@ old_flx(3) = old_cyl(2)
 CALL AJAX_CYL2FLX(old_cyl,old_flx,iflag,message)
 IF(iflag > 0) THEN
   message = 'APPLY_DRIFTS(old depth)/'//message
-  DEALLOCATE(part_old,part_new,mom_old,mom_new,cyl_mom_old,cyl_mom_new)
   RETURN
 ENDIF
 
@@ -459,7 +460,7 @@ ENDIF
 ! rho_depth_old is the rho_t grid-cell coordinate of the deepest deposited source.
 
 new_cyl(:) = old_cyl(:)
-IF(k_drift == 2 .OR. k_drift == 3) new_cyl(1) = old_cyl(1) + drift
+IF(k_drift /= 0) new_cyl(1) = old_cyl(1) + drift
 
 new_flx(:) = old_flx(:)
 new_flx(3) = new_cyl(2)
@@ -467,12 +468,11 @@ new_flx(3) = new_cyl(2)
 CALL AJAX_CYL2FLX(new_cyl,new_flx,iflag,message)
 IF(iflag > 0) THEN
   message = 'APPLY_DRIFTS(new depth)/'//message
-  DEALLOCATE(part_old,part_new,mom_old,mom_new,cyl_mom_old,cyl_mom_new)
   RETURN
 ENDIF
 
-rho_depth_new = MIN(MAX(new_flx(1),rho_axis),rho_edge)
-! new_flx(1) = rho_depth_new
+! Apply the centroid's change in flux coordinate to the source-grid depth cell.
+rho_depth_new = MIN(MAX(rho_depth_old + (new_flx(1)-old_flx(1)),rho_axis),rho_edge)
 
 PRINT *, 'Index of deposition depth             : ', i_depth
 PRINT *, 'Deposition depth cell rho_t           : ', rho_depth_old
@@ -483,7 +483,56 @@ PRINT *, 'Drifted deposition depth cell rho_t   : ', rho_depth_new
 PRINT *, 'Drifted deposition depth centroid cyl : ', new_cyl
 PRINT *, 'Drifted deposition depth centroid flx : ', new_flx
 
-! Remap each conserved source packet from old depth interval to new depth interval.
+! Map the completed source profile as particle counts, then divide by new volumes.
+! Save the same cell weights for event provenance and R/Z diagnostics below.
+DO i=1,n
+  rho_new_map(i) = rho_r(i)
+  jlo_map(i) = i
+  jhi_map(i) = i
+  wlo_map(i) = 1.0_RSPEC
+  whi_map(i) = 0.0_RSPEC
+
+  IF(i <= ncplas) THEN
+    IF(ABS(rho_depth_old-rho_edge) > TINY(1.0_RSPEC)) THEN
+      eta = (rho_r(i)-rho_edge)/(rho_depth_old-rho_edge)
+      eta = MIN(MAX(eta,0.0_RSPEC),1.0_RSPEC)
+    ELSE
+      eta = 1.0_RSPEC
+    ENDIF
+    rho_new = rho_edge + eta*(rho_depth_new-rho_edge)
+    rho_new_map(i) = rho_new
+
+    IF(rho_new <= rho_r(1)) THEN
+      jlo_map(i) = 1
+      jhi_map(i) = 1
+    ELSEIF(rho_new >= rho_r(ncplas)) THEN
+      jlo_map(i) = ncplas
+      jhi_map(i) = ncplas
+    ELSE
+      DO j=1,ncplas-1
+        IF(rho_new >= rho_r(j) .AND. rho_new <= rho_r(j+1)) THEN
+          jlo_map(i) = j
+          EXIT
+        ENDIF
+      ENDDO
+      jhi_map(i) = jlo_map(i) + 1
+      drho = rho_r(jhi_map(i)) - rho_r(jlo_map(i))
+      IF(drho > TINY(1.0_RSPEC)) THEN
+        whi_map(i) = (rho_new-rho_r(jlo_map(i)))/drho
+        whi_map(i) = MIN(MAX(whi_map(i),0.0_RSPEC),1.0_RSPEC)
+        wlo_map(i) = 1.0_RSPEC-whi_map(i)
+      ELSE
+        jhi_map(i) = jlo_map(i)
+      ENDIF
+    ENDIF
+  ENDIF
+
+  part_new(jlo_map(i)) = part_new(jlo_map(i)) + wlo_map(i)*part_old(i)
+  IF(jhi_map(i) /= jlo_map(i)) &
+    part_new(jhi_map(i)) = part_new(jhi_map(i)) + whi_map(i)*part_old(i)
+ENDDO
+
+! Event data remain labels of the ablation origin, even in destination bins.
 DO l=1,n_evt
   iold = map_p(l)
   IF(iold < 1 .OR. iold > n) CYCLE
@@ -500,10 +549,6 @@ DO l=1,n_evt
   cyl_drift_evt(:) = cyl_evt(:)
 
   IF(iold <= ncplas) THEN
-    eta = (rho_r(iold)-rho_edge)/(rho_depth_old-rho_edge)
-    eta = MIN(MAX(eta,0.0_RSPEC),1.0_RSPEC)
-    rho_new = rho_edge + eta*(rho_depth_new-rho_edge)
-
     flx_evt(:) = 0.0_RSPEC
     IF(l <= SIZE(rflx_p,2)) flx_evt(:) = rflx_p(:,l)
     flx_evt(3) = cyl_evt(2)
@@ -511,88 +556,58 @@ DO l=1,n_evt
     CALL AJAX_CYL2FLX(cyl_evt,flx_evt,iflag,message)
     IF(iflag > 0) THEN
       message = 'APPLY_DRIFTS(event coord)/'//message
-      DEALLOCATE(part_old,part_new,mom_old,mom_new,cyl_mom_old,cyl_mom_new)
       RETURN
     ENDIF
 
-    flx_evt(1) = rho_new
+    flx_evt(1) = rho_new_map(iold)
     CALL AJAX_FLX2CYL(flx_evt,cyl_drift_evt,iflag,message)
     IF(iflag > 0) THEN
       message = 'APPLY_DRIFTS(event drift coord)/'//message
-      DEALLOCATE(part_old,part_new,mom_old,mom_new,cyl_mom_old,cyl_mom_new)
       RETURN
     ENDIF
-
-    IF(rho_new <= rho_r(1)) THEN
-      jlo = 1
-      jhi = 1
-      wlo = 1.0_RSPEC
-      whi = 0.0_RSPEC
-    ELSEIF(rho_new >= rho_r(ncplas)) THEN
-      jlo = ncplas
-      jhi = ncplas
-      wlo = 1.0_RSPEC
-      whi = 0.0_RSPEC
-    ELSE
-      jlo = 1
-      DO j=1,ncplas-1
-        IF(rho_new >= rho_r(j) .AND. rho_new <= rho_r(j+1)) THEN
-          jlo = j
-          EXIT
-        ENDIF
-      ENDDO
-      jhi = jlo + 1
-      drho = rho_r(jhi) - rho_r(jlo)
-      IF(drho > TINY(1.0_RSPEC)) THEN
-        whi = (rho_new - rho_r(jlo))/drho
-        whi = MIN(MAX(whi,0.0_RSPEC),1.0_RSPEC)
-        wlo = 1.0_RSPEC - whi
-      ELSE
-        jhi = jlo
-        wlo = 1.0_RSPEC
-        whi = 0.0_RSPEC
-      ENDIF
-    ENDIF
-  ELSE
-    jnew = iold
-    jlo = jnew
-    jhi = jnew
-    wlo = 1.0_RSPEC
-    whi = 0.0_RSPEC
   ENDIF
 
-  part_new(jlo) = part_new(jlo) + wlo*particles
+  jlo = jlo_map(iold)
+  jhi = jhi_map(iold)
+  wlo = wlo_map(iold)
+  whi = whi_map(iold)
+
+  evt_part_new(jlo) = evt_part_new(jlo) + wlo*particles
   cyl_mom_new(:,jlo) = cyl_mom_new(:,jlo) + wlo*particles*cyl_drift_evt(:)
   IF(PRESENT(RPEL_EVT_P)) mom_new(jlo) = mom_new(jlo) + wlo*particles*RPEL_EVT_P(l)
 
   IF(jhi /= jlo .AND. whi > 0.0_RSPEC) THEN
-    part_new(jhi) = part_new(jhi) + whi*particles
+    evt_part_new(jhi) = evt_part_new(jhi) + whi*particles
     cyl_mom_new(:,jhi) = cyl_mom_new(:,jhi) + whi*particles*cyl_drift_evt(:)
     IF(PRESENT(RPEL_EVT_P)) mom_new(jhi) = mom_new(jhi) + whi*particles*RPEL_EVT_P(l)
   ENDIF
 ENDDO
 
 DO i=1,n
-  IF(DVOL_R(i) > 0.0_RSPEC) shifted_pro(i) = part_new(i)/DVOL_R(i)
+  IF(DVOL_R(i) > 0.0_RSPEC) THEN
+    shifted_pro(i) = part_new(i)/DVOL_R(i)
+  ELSEIF(ABS(part_new(i)) > TINY(1.0_RSPEC)) THEN
+    iflag = 1
+    message = 'APPLY_DRIFTS: source mapped to a cell with nonpositive volume'
+    RETURN
+  ENDIF
 
   IF(PRESENT(RPEL_EVT_P) .AND. PRESENT(RPEL_R)) THEN
-    IF(ABS(part_old(i)) > TINY(1.0_RSPEC)) RPEL_R(i) = mom_old(i)/part_old(i)
+    IF(ABS(evt_part_old(i)) > TINY(1.0_RSPEC)) RPEL_R(i) = mom_old(i)/evt_part_old(i)
   ENDIF
 
   IF(PRESENT(RPEL_EVT_P) .AND. PRESENT(RPEL_DRIFT_R)) THEN
-    IF(ABS(part_new(i)) > TINY(1.0_RSPEC)) RPEL_DRIFT_R(i) = mom_new(i)/part_new(i)
+    IF(ABS(evt_part_new(i)) > TINY(1.0_RSPEC)) RPEL_DRIFT_R(i) = mom_new(i)/evt_part_new(i)
   ENDIF
 
   IF(PRESENT(RPEL_CYL_R)) THEN
-    IF(ABS(part_old(i)) > TINY(1.0_RSPEC)) RPEL_CYL_R(:,i) = cyl_mom_old(:,i)/part_old(i)
+    IF(ABS(evt_part_old(i)) > TINY(1.0_RSPEC)) RPEL_CYL_R(:,i) = cyl_mom_old(:,i)/evt_part_old(i)
   ENDIF
 
   IF(PRESENT(RPEL_CYL_DRIFT_R)) THEN
-    IF(ABS(part_new(i)) > TINY(1.0_RSPEC)) RPEL_CYL_DRIFT_R(:,i) = cyl_mom_new(:,i)/part_new(i)
+    IF(ABS(evt_part_new(i)) > TINY(1.0_RSPEC)) RPEL_CYL_DRIFT_R(:,i) = cyl_mom_new(:,i)/evt_part_new(i)
   ENDIF
 ENDDO
-
-DEALLOCATE(part_old,part_new,mom_old,mom_new,cyl_mom_old,cyl_mom_new)
 
 END SUBROUTINE APPLY_DRIFTS
 

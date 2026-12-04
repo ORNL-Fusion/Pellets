@@ -16,6 +16,7 @@ USE SPEC_KIND_MOD
 USE PRL_MOD
 USE AJAX_MOD
 USE DRIFTS_MOD
+USE PELLET_LOG_MOD
 IMPLICIT NONE
 
 !!-------------------------------------------------------------------------------
@@ -270,6 +271,9 @@ REAL(KIND=rspec), ALLOCATABLE :: &
 
 INTEGER :: icld, ngrid
 
+
+CALL LOG_MSG(LOG_INFO, 'PELLET_MOD', &
+          'Entering PELLET_MOD.')
 !!-------------------------------------------------------------------------------
 !!Initialization
 !!-------------------------------------------------------------------------------
@@ -377,6 +381,9 @@ ELSEIF(k_pel_pl == 5) THEN
 
 ELSEIF(k_pel_pl == 6) THEN
 
+  CALL LOG_MSG(LOG_INFO, 'PELLET', &
+          'Ablation model choice: (6) Parks Hydrogenic Model NGS-Q.')
+
   !!Parks hydrogenic NGS-Q
   neg_pl=1
   ellipt_pl=1
@@ -426,6 +433,8 @@ ELSE
   GOTO 9999
 
 ENDIF
+
+
 
 !!Fast ions
 IF(PRESENT(NF) .AND. &
