@@ -14,6 +14,7 @@ set(pellet_sources
     x_mod.f90
     drifts_mod.f90
     eqdsk_mod.f90
+    pellet_log_mod.f90
 )
 
 # Extra files not currently used
