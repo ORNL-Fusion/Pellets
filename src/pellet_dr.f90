@@ -259,6 +259,7 @@ k_pel=0
 k_readd=0
 k_seg_p=0
 k_prl=0     ! PRL model flag  LRB
+k_ped=0
 k_drift=0
 shift_flag=0
 nprlcld=0
