@@ -10,9 +10,14 @@ MODULE PELLET_LOG_MOD
 !!
 !! ## To-Dos
 !!
-!! - Add log subroutines/functions for the beam parameter section.
-!! - Add log subroutines/functions for the pedestal parameters (k_ped=1).
-!! - Add log subroutines/functions for the PRL parameters (semi-done).
+!! - beam parameter section.
+!! - pedestal parameters (k_ped=1).
+!! - PRL parameters (semi-done).
+!! - gradB drift parameters.
+!! - run tracker.
+!! - results summary.
+!! - output filenames. 
+!! - proper warnings/error messages where needed. 
 
 USE ISO_FORTRAN_ENV, ONLY: OUTPUT_UNIT, ERROR_UNIT
 USE SPEC_KIND_MOD
@@ -21,7 +26,7 @@ IMPLICIT NONE
 CONTAINS
 
   SUBROUTINE LOG_HEADER(cn_runid,cn_device)
-
+    !! Obligatory obnoxious header
     CHARACTER(len=*), INTENT(IN) :: &
       cn_runid,cn_device
 
@@ -208,6 +213,23 @@ CONTAINS
 
   END SUBROUTINE LOG_PELLET_PARAMS
 
+  SUBROUTINE LOG_PRL_WARNING(k_prl)
+    !! PRL module isn't really used, this will warn if k_prl = 1 (on)
+    INTEGER, INTENT(IN) :: k_prl
+
+    IF(k_prl == 0) RETURN
+
+    WRITE(ERROR_UNIT,'(/,a)') REPEAT('!',72)
+    WRITE(ERROR_UNIT,'(a)')   'CAUTION: PRL MODEL ENABLED'
+    WRITE(ERROR_UNIT,'(a,i0)') '  Selected value: k_prl = ',k_prl
+    WRITE(ERROR_UNIT,'(a)')   '  The PRL implementation is currently in hospital.'
+    WRITE(ERROR_UNIT,'(a)')   REPEAT('!',72)
+    WRITE(ERROR_UNIT,'(a)')   ''
+
+    FLUSH(ERROR_UNIT)
+
+  END SUBROUTINE LOG_PRL_WARNING
+
   PURE FUNCTION EQUILIBRIUM_SOURCE(k_equil) RESULT(name)
     !! Return selected MHD equilibrium/geometry option
     INTEGER, INTENT(IN) :: k_equil
@@ -273,23 +295,6 @@ CONTAINS
     END SELECT
 
   END FUNCTION INJECTION_COORDS
-
-  SUBROUTINE LOG_PRL_WARNING(k_prl)
-
-    INTEGER, INTENT(IN) :: k_prl
-
-    IF(k_prl == 0) RETURN
-
-    WRITE(ERROR_UNIT,'(/,a)') REPEAT('!',72)
-    WRITE(ERROR_UNIT,'(a)')   'CAUTION: PRL MODEL ENABLED'
-    WRITE(ERROR_UNIT,'(a,i0)') '  Selected value: k_prl = ',k_prl
-    WRITE(ERROR_UNIT,'(a)')   '  The PRL implementation is currently in hospital.'
-    WRITE(ERROR_UNIT,'(a)')   REPEAT('!',72)
-    WRITE(ERROR_UNIT,'(a)')   ''
-
-    FLUSH(ERROR_UNIT)
-
-  END SUBROUTINE LOG_PRL_WARNING
 
   PURE FUNCTION ON_OFF(enabled) RESULT(name)
     LOGICAL, INTENT(IN) :: enabled
