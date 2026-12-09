@@ -133,17 +133,8 @@ REAL(KIND=rspec) :: &
   fpelprl,             & !fraction of pellet mass unaffected by PRL drift model 
   prlinjang,           & !PRL injection angle
   prlq0,               & !PRL q0 value
-  prlqa,               & !PRL qa value 
-  beta_inf,            &
-  cA_inf,kap_c,        &
-  beta_ratio,          &
-  Sigma_0,c_0_bar,     &
-  Psi_int,             &  
+  prlqa,               & !PRL qa value  
   prlqf                  !PRL q profile exponent q(r) = (qa-q0) + q0*(1-(r/a)^qf)
-
-CHARACTER(len=8) :: &
-  level
-
 
 !-------------------------------------------------------------------------------
 !Declaration of other variables
@@ -152,9 +143,6 @@ LOGICAL :: &
 
 CHARACTER(len=256) :: &
   cn_msg,cn_sum,cn_tmp,cn_out
-
-CHARACTER(len=512) :: &
-  label,message,iomsg_text,log_text
 
 CHARACTER(len=1) :: &
   cb
@@ -234,7 +222,7 @@ NAMELIST/indata/cn_eq,cn_prof, cn_runid, cn_device, &
                 pb,px_hb,qx_hb,amu_b,eb0,amu_i,dn01,rl_dn0, &
                 pa,px_ha,qx_ha, k_prl, nprlcld, iprlcld, &
 				        pedte, pedne, pedwid, k_ped, fpelprl, prlinjang, prlq0, prlqa, prlqf, &
-                k_drift, shift_flag, level
+                k_drift
 
 !-------------------------------------------------------------------------------
 !Initialization
@@ -316,23 +304,6 @@ prlinjang=0
 prlq0=0
 prlqa=0
 prlqf=0
-
-
-beta_inf=0
-cA_inf=0
-kap_c=0
-beta_ratio=0
-Sigma_0=0
-c_0_bar=0
-Psi_int=0
-DelR=0
-rhor_check=0
-vR=0
-vZ=0
-alph=0
-dvR=0
-dvZ=0
-Del_drift=0
 
 !-------------------------------------------------------------------------------
 !Set the input namelist unit, open, read and close file
