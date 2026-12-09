@@ -1,182 +1,228 @@
 MODULE PELLET_LOG_MOD
-!-------------------------------------------------------------------------------
-! PELLET_LOG is a module that contains routines to output different debug
-!            output levels.
-!
-! 2026/08/24 R.L.B.
-!
-!-------------------------------------------------------------------------------
+!! Print relevant PELLET run information to screen.
+!!
+!! ## Overview
+!! 
+!! `PELLET_LOG_MOD` can be used to output a number of parameters
+!! from the nml_pellet.dat namelist file. This can be printed to screen
+!! or redirected separately using the standard e.g.,
+!! ./xpellet > pellet.out 2> pellet.err
+!!
+!! ## To-Dos
+!!
+!! - Add log subroutines/functions for the beam parameter section.
+!! - Add log subroutines/functions for the pedestal parameters (k_ped=1).
+!! - Add log subroutines/functions for the PRL parameters (semi-done).
 
 USE ISO_FORTRAN_ENV, ONLY: OUTPUT_UNIT, ERROR_UNIT
 USE SPEC_KIND_MOD
 IMPLICIT NONE
 
-!--------------------------------------------
-! Declare local variables
+CONTAINS
 
-INTEGER, PARAMETER :: &
-  LOG_ERROR   = 1,    & ! Errors that terminate the run.
-  LOG_WARNING = 2,    & ! Doesn't terminate run, but could be problematic.
-  LOG_INFO    = 3,    & ! General tracking of simulation progression.
-  LOG_DEBUG   = 4,    & ! Output data where common issues occur.
-  LOG_TRACE   = 5       ! High detail output, comprehensive.
-
-INTEGER :: configured_level = LOG_INFO
-INTEGER :: log_unit = OUTPUT_UNIT
-
-  CONTAINS
-  
-  LOGICAL FUNCTION LOG_ENABLED(level)
-    INTEGER, INTENT(IN) :: level
-    LOG_ENABLED = level <= configured_level
-  END FUNCTION LOG_ENABLED
-
-  SUBROUTINE LOG_MSG(level, component, message)
-
-    INTEGER, INTENT(IN) :: &
-      level                  ! What level of information to output.
+  SUBROUTINE LOG_SECTION(title)
+    !! Output section title
     CHARACTER(len=*), INTENT(IN) :: &
-      component,                    & ! Name of specific module or subroutine etc.
-      message                         ! Message describing the reason for the output.
+    title
 
-    CHARACTER(len=7) :: level_name
-    INTEGER :: destination
+    WRITE(OUTPUT_UNIT,'(/,1x,a/)') TRIM(title)
 
-    IF(level > configured_level) RETURN
+  END SUBROUTINE LOG_SECTION
 
-    SELECT CASE(level)
-    CASE(LOG_ERROR)
-      level_name = 'ERROR'
-      destination = ERROR_UNIT
-    CASE(LOG_WARNING)
-      level_name = 'WARNING'
-      destination = log_unit
-    CASE(LOG_INFO)
-      level_name = 'INFO'
-      destination = log_unit
-    CASE(LOG_DEBUG)
-      level_name = 'DEBUG'
-      destination = log_unit
-    CASE(LOG_TRACE)
-      level_name = 'TRACE'
-      destination = log_unit
-    CASE DEFAULT
-      level_name = 'UNKNOWN'
-      destination = log_unit
+  SUBROUTINE LOG_EQUILIBRIUM(k_equil,cn_eq,r0,a0,bt0,cur,q0,q1,e0,e1,d1,s0)
+    !! Output equilibrium parameters
+    INTEGER, INTENT(IN) :: &
+    k_equil
+    CHARACTER(len=64), INTENT(IN) :: &
+    cn_eq
+    REAL(KIND=rspec), INTENT(IN) :: &
+    r0,a0,s0,e0,e1,d1,bt0,cur,q0,q1
+
+    CALL LOG_SECTION('EQUILIBRIUM')
+
+    WRITE(OUTPUT_UNIT,'(3x,a,t42,a)') &
+      'Equilibrium source', TRIM(EQUILIBRIUM_SOURCE(k_equil))
+    IF(k_equil /= 0) THEN
+      WRITE(OUTPUT_UNIT,'(3x,a,t42,a)') &
+        'Equilibrium file',TRIM(cn_eq)
+    ENDIF
+
+    WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
+      'Major/minor radius [m]', r0, a0
+    WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
+      'Toroidal magnetic field [T]', bt0
+    WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
+      'Toroidal plasma current [MA]', cur
+    WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
+      'Safety factor axis/edge [-]', q0, q1
+    WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
+      'Elongation axis/edge [-]', e0, e1
+    WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
+      'Triangularity edge [-]', d1
+    WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
+      'Axis shift [-]', s0
+
+  END SUBROUTINE LOG_EQUILIBRIUM
+
+  SUBROUTINE LOG_PLASMA_PROFILES(k_readd,cn_prof,ne_axis,ne_edge,te_axis,te_edge)
+    !! Output plasma profile option and parameters
+    INTEGER, INTENT(IN) :: &
+    k_readd
+    CHARACTER(len=64), INTENT(IN) :: &
+    cn_prof
+    REAL(KIND=rspec), INTENT(IN) :: &
+    ne_axis,ne_edge,te_axis,te_edge
+
+    CALL LOG_SECTION('PLASMA PROFILES')
+
+    WRITE(OUTPUT_UNIT,'(3x,a,t42,a)') &
+      'Profile source', TRIM(PLASMA_PROFILE_SOURCE(k_readd))
+    
+    SELECT CASE(k_readd)
+
+    CASE(0)
+      WRITE(OUTPUT_UNIT,'(3x,a,t45,2es14.5)') &
+      'Density input den0/den1 [m^-3]', &
+      ne_axis,ne_edge
+
+    WRITE(OUTPUT_UNIT,'(3x,a,t45,2es14.5)') &
+      'Temperature input te0/te1 [keV]', &
+      te_axis,te_edge
+
+    CASE(1)
+      WRITE(OUTPUT_UNIT,'(3x,a,t45,a)') &
+        'Profile file',TRIM(cn_prof)
+
+      WRITE(OUTPUT_UNIT,'(3x,a,t45,2es14.5)') &
+        'Density axis/outer core [m^-3]', &
+        ne_axis,ne_edge
+
+      WRITE(OUTPUT_UNIT,'(3x,a,t45,2es14.5)') &
+        'Temperature axis/outer core [keV]', &
+        te_axis,te_edge
+
     END SELECT
 
-    WRITE(destination, '(a,a,a,a,a)') &
-      '[', TRIM(level_name), '][', TRIM(component), '] '//TRIM(message)
+  END SUBROUTINE LOG_PLASMA_PROFILES
 
-    IF(level <= LOG_WARNING) FLUSH(destination)
+  SUBROUTINE LOG_PELLET_PARAMS(amu_pel,r_pel,v_pel,k_seg_p,rseg_p)
+    !! Output pellet parameters
+    REAL(KIND=rspec), INTENT(IN) :: &
+    amu_pel,r_pel,v_pel,rseg_p(3,2)
+    INTEGER, INTENT(IN) :: &
+    k_seg_p
 
-  END SUBROUTINE LOG_MSG
+    CALL LOG_SECTION('PELLET PARAMETERS')
 
-  SUBROUTINE LOG_SET_LEVEL(level)
+    WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
+      'Pellet mass [amu]    ', amu_pel
+    WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
+      'Initial pellet radius [m]    ', r_pel
+    WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
+      'Pellet injection velocity [m/s]    ', v_pel
 
-  CHARACTER(len=*), INTENT(IN) :: level
+    WRITE(OUTPUT_UNIT,'(3x,a,t42,a)') &
+      'Pellet injection coordinate system', TRIM(INJECTION_COORDS(k_seg_p))
+    WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
+      'Launch point', rseg_p(:,1)
+    WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
+      'Target point', rseg_p(:,2)
 
-  SELECT CASE(TRIM(ADJUSTL(level)))
-  CASE('error', 'ERROR')
-    configured_level = LOG_ERROR
+  END SUBROUTINE LOG_PELLET_PARAMS
 
-  CASE('warning', 'WARNING', 'warn', 'WARN')
-    configured_level = LOG_WARNING
+  PURE FUNCTION EQUILIBRIUM_SOURCE(k_equil) RESULT(name)
+    !! Return selected MHD equilibrium/geometry option
+    INTEGER, INTENT(IN) :: k_equil
+    CHARACTER(len=64) :: name
 
-  CASE('info', 'INFO')
-    configured_level = LOG_INFO
+    SELECT CASE(k_equil)
+    CASE(0); name = 'Simple approximation'
+    CASE(1); name = 'Read 2D/3D inverse coordinate file'
+    CASE(2); name = 'Read EFIT (g)eqdsk equilibrium file'
+    CASE DEFAULT
+      name = 'Unknown/invalid selection'
+    END SELECT
 
-  CASE('debug', 'DEBUG')
-    configured_level = LOG_DEBUG
+  END FUNCTION EQUILIBRIUM_SOURCE
 
-  CASE('trace', 'TRACE')
-    configured_level = LOG_TRACE
+  PURE FUNCTION ABLATION_MODEL(k_pel) RESULT(name)
+    !! Return selected ablation model.
+    INTEGER, INTENT(IN) :: k_pel
+    CHARACTER(len=32) :: name
 
-  CASE DEFAULT
-    WRITE(ERROR_UNIT, '(a)') &
-      '[ERROR][PELLET_LOG] Invalid log_level: '//TRIM(level)
-    WRITE(ERROR_UNIT, '(a)') &
-      'Valid levels: error, warning, info, debug, trace'
+    SELECT CASE(k_pel)
+    CASE(0);  name = 'Reference NGS'
+    CASE(1);  name = 'Milora NGS'
+    CASE(2);  name = 'NGPS'
+    CASE(3);  name = 'Macaulay'
+    CASE(4);  name = 'Kuteev'
+    CASE(5);  name = 'Parks'
+    CASE(6);  name = 'Parks arbitrary-Q'
+    CASE(10); name = 'Parks impurity'
+    CASE(11); name = 'Kuteev impurity'
+    CASE(12); name = 'Parks impurity 2012'
+    CASE DEFAULT
+      name = 'Unknown/invalid selection'
+    END SELECT
+
+  END FUNCTION ABLATION_MODEL
+
+  PURE FUNCTION PLASMA_PROFILE_SOURCE(k_readd) RESULT(name)
+    !! Return selected profile type selection
+    INTEGER, INTENT(IN) :: k_readd
+    CHARACTER(len=64) :: name
+
+    SELECT CASE(k_readd)
+    CASE(0); name = 'Profiles constructed from namelist input'
+    CASE(1); name = 'Profiles read from text file'
+    CASE DEFAULT
+      name = 'Unknown/invalid selection'
+    END SELECT
+
+  END FUNCTION PLASMA_PROFILE_SOURCE
+
+  PURE FUNCTION INJECTION_COORDS(k_seg_p) RESULT(name)
+    !! Return selected coordinate system for injection launch and target points
+    INTEGER, INTENT(IN) :: k_seg_p
+    CHARACTER(len=64) :: name
+
+    SELECT CASE(k_seg_p)
+    CASE(0); name = '[R,phi,Z]'
+    CASE(1); name = '[rho,zeta,theta]'
+    CASE(2); name = '[x,y,z]'
+    CASE DEFAULT 
+      name = 'Unknown/invalid selection'
+    END SELECT
+
+  END FUNCTION INJECTION_COORDS
+
+  SUBROUTINE LOG_PRL_WARNING(k_prl)
+
+    INTEGER, INTENT(IN) :: k_prl
+
+    IF(k_prl == 0) RETURN
+
+    WRITE(ERROR_UNIT,'(/,a)') REPEAT('!',72)
+    WRITE(ERROR_UNIT,'(a)')   'CAUTION: PRL MODEL ENABLED'
+    WRITE(ERROR_UNIT,'(a,i0)') '  Selected value: k_prl = ',k_prl
+    WRITE(ERROR_UNIT,'(a)')   '  The PRL implementation is currently in hospital.'
+    WRITE(ERROR_UNIT,'(a)')   REPEAT('!',72)
+    WRITE(ERROR_UNIT,'(a)')   ''
+
     FLUSH(ERROR_UNIT)
-    ERROR STOP 1
-  END SELECT
 
-END SUBROUTINE LOG_SET_LEVEL
+  END SUBROUTINE LOG_PRL_WARNING
 
-SUBROUTINE LOG_SECTION(level, title)
+  PURE FUNCTION ON_OFF(enabled) RESULT(name)
+    LOGICAL, INTENT(IN) :: enabled
+    CHARACTER(len=3) :: name
 
-  INTEGER, INTENT(IN) :: level
-  CHARACTER(len=*), INTENT(IN), OPTIONAL :: title
+    IF(enabled) THEN
+      name = 'ON'
+    ELSE
+      name = 'OFF'
+    ENDIF
+  END FUNCTION ON_OFF
 
-  INTEGER :: destination
-
-  IF(level > configured_level) RETURN
-
-  destination = log_unit
-  IF(level == LOG_ERROR) destination = ERROR_UNIT
-
-  WRITE(destination, '(a)') ''
-
-  WRITE(destination, '(a)') REPEAT('-', 72)
-
-  IF(PRESENT(title)) THEN
-    WRITE(destination, '(a)') TRIM(title)
-    WRITE(destination, '(a)') REPEAT('-', 72)
-  ENDIF
-
-END SUBROUTINE LOG_SECTION
-
-SUBROUTINE LOG_EQ(r0,a0,bt0,s0,e0,e1,d1,q0,q1)
-
-  REAL(KIND=rspec), INTENT(IN) :: &
-    r0, a0, bt0, s0, e0, e1, d1, q0, q1
-
-  CHARACTER(len=80) :: lines(9)
-  INTEGER :: ii
-
-  IF(.NOT. LOG_ENABLED(LOG_DEBUG)) RETURN
-
-  WRITE(lines,'(a,es14.6,8(/,a,1x,es14.6))') &
-    'Major radius (r0) [m]: ', r0, &
-    'Minor radius (a0) [m]: ', a0, &
-    'Toroidal B field (bt0) [T]: ', bt0, &
-    'Axis shift (s0) [-]: ', s0, &
-    'Elongation at axis (e0) [-]: ', e0, &
-    'Elongation at edge (e1) [-]: ', e1, &
-    'Triangularity at edge (d1) [-]: ', d1, &
-    'Safety factor at axis (q0) [-]: ', q0, &
-    'Safety factor at edge (q1) [-]: ', q1
-
-  DO ii=1,SIZE(lines)
-    CALL LOG_MSG(LOG_DEBUG, 'PELLET_DR', TRIM(lines(ii)))
-  ENDDO
-
-END SUBROUTINE LOG_EQ
-
-SUBROUTINE LOG_PROF(te0,te1,den0,den1,rho_ped,te_ped)
-
-  REAL(KIND=rspec), INTENT(IN) :: &
-    te0, te1, den0, den1, rho_ped, te_ped
-
-  CHARACTER(len=80) :: lines(6)
-  INTEGER :: ii
-
-  IF(.NOT. LOG_ENABLED(LOG_DEBUG)) RETURN
-
-  WRITE(lines,'(a,es14.6,5(/,a,1x,es14.6))') &
-    'Central electron temperature (te0) [keV]: ', te0, &
-    'Separatrix electron temperature (te1) [keV]: ', te1, &
-    'Central electron density (ne0) [1/m**3]: ', den0, &
-    'Separatrix electron density (ne1) [1/m**3]: ', den1, &
-    'Pedestal location in rho [-]: ', rho_ped, &
-    'Pedestal electron temperature (pedte) [keV]: ', te_ped
-
-  DO ii=1,SIZE(lines)
-    CALL LOG_MSG(LOG_DEBUG, 'PELLET_DR', TRIM(lines(ii)))
-  ENDDO
-
-END SUBROUTINE LOG_PROF
-
-! SUBROUTINE LOG_DRIFT()
 
 END MODULE PELLET_LOG_MOD
