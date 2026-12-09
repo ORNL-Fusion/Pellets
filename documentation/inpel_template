@@ -1,4 +1,4 @@
-&inpel
+$indata
 !--------------------------------------------------!
 !!!!! As of 22-MAY-25: please copy this to rename as 
 !!!!! "nml_pellet.dat" when you're ready to use 
@@ -51,16 +51,22 @@
 !                   = 12   Impurity : Parks, newer 2012
 !                   = else          : fail
 !  k_readd    :     Option to read profile data set [-]
+!                   = 0    do not read data file, use input profile factors
 !                   = 1    read an input text file for profiles
-!                   = else do not read data file, use input profile factors
+!                   = else fail
 !  k_seg_p    :     Option for coordinates of the pellet path segment
+!                   = 0    cylindrical coordinates (R,phi,Z) 
 !                   = 1    flux coordinates (rho,theta,zeta)
 !                   = 2    Cartesian coordinates (x,y,z)
-!                   = else default cylindrical coordinates (R,phi,Z)   
+!                   = else fail 
 !  k_prl      :     Switch to use PRL deposition model
+!                   = 0    off
 !                   = 1    on
+!                   = else fail
 !  k_ped      :     Switch for pedestal Te model
+!                   = 0    off
 !                   = 1    on 
+!                   = else fail
 !  k_drift    :     Switch for grad-B drift ad-hoc scaling model
 !                   = 0    no grad-B drift
 !                   = 1    Parks grad-B drift [in hospital]
