@@ -20,6 +20,84 @@ IMPLICIT NONE
 
 CONTAINS
 
+  SUBROUTINE LOG_HEADER(cn_runid,cn_device)
+
+    CHARACTER(len=*), INTENT(IN) :: &
+      cn_runid,cn_device
+
+    CHARACTER(len=256) :: id_line
+
+    WRITE(OUTPUT_UNIT,'(a)') REPEAT('=',80)
+
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '                        ___    ____    _   _   _                                '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '                       / _ \  |  _  \ | \ | | | |                               '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '                      | | | | | ( )_/ |  \| | | |                               '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '                      | |_| | | |\ \  | |\  | | |___                            '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '                       \___/  |_| \_\ |_| \_| |_____|                           '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '                                                                                '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '            _____     ______   _        _        ______   _______               '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '           |  __ \   |  ____| | |      | |      |  ____| |__   __|              '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '           | |__) |  | |__    | |      | |      | |__       | |                 '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '           |  ___/   |  __|   | |      | |      |  __|      | |                 '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '           | |       | |____  | |____  | |____  | |____     | |                 '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '           |_|       |______| |______| |______| |______|    |_|                 '
+    WRITE(OUTPUT_UNIT,'(a)') &
+      '                                                                                '
+
+    CALL WRITE_HEADER_LINE("ORNL's pellet ablation and deposition code")
+    CALL WRITE_HEADER_LINE(' ')
+
+    id_line = 'Run ID: '//TRIM(cn_runid)// &
+              '    Device: '//TRIM(cn_device)
+
+    IF(LEN_TRIM(id_line) <= 78) THEN
+      CALL WRITE_HEADER_LINE(TRIM(id_line))
+    ELSE
+      CALL WRITE_HEADER_LINE('Run ID: '//TRIM(cn_runid))
+      CALL WRITE_HEADER_LINE('Device: '//TRIM(cn_device))
+    ENDIF
+
+    WRITE(OUTPUT_UNIT,'(a)') REPEAT('=',80)
+    WRITE(OUTPUT_UNIT,'(a)') ''
+
+  END SUBROUTINE LOG_HEADER
+
+  SUBROUTINE WRITE_HEADER_LINE(text)
+
+    CHARACTER(len=*), INTENT(IN) :: text
+
+    INTEGER, PARAMETER :: inside_width = 78
+    CHARACTER(len=inside_width) :: line
+    CHARACTER(len=LEN(text)) :: clean_text
+
+    INTEGER :: n,start
+
+    line = ' '
+    clean_text = ADJUSTL(text)
+
+    n = MIN(LEN_TRIM(clean_text),inside_width)
+
+    IF(n > 0) THEN
+      start = (inside_width-n)/2 + 1
+      line(start:start+n-1) = clean_text(1:n)
+    ENDIF
+
+    WRITE(OUTPUT_UNIT,'(a)') '|'//line//'|'
+
+  END SUBROUTINE WRITE_HEADER_LINE
+
   SUBROUTINE LOG_SECTION(title)
     !! Output section title
     CHARACTER(len=*), INTENT(IN) :: &
