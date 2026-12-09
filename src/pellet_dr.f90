@@ -337,13 +337,8 @@ Del_drift=0
 !-------------------------------------------------------------------------------
 !Set the input namelist unit, open, read and close file
 !-------------------------------------------------------------------------------
-CALL LOG_SECTION(LOG_INFO, 'READ INPUT FILE')
-
 n_tmp=100
 cn_tmp='./nml_pellet.dat'
-
-CALL LOG_MSG(LOG_DEBUG, 'PELLET_DR', &
-                  'Opening input namelist: '//TRIM(cn_tmp))
 
 OPEN(UNIT=n_tmp, &
      FILE=cn_tmp, &
@@ -354,41 +349,14 @@ OPEN(UNIT=n_tmp, &
      IOSTAT=ios, &
      IOMSG=iomsg_text)
 
-IF(ios /= 0) THEN
-  CALL LOG_MSG(LOG_ERROR, 'PELLET_DR', &
-                    TRIM(iomsg_text))
-  ERROR STOP 1
-ENDIF
-
-CALL LOG_MSG(LOG_DEBUG, 'PELLET_DR', 'Reading namelist group INDATA')
-
 READ(UNIT=n_tmp, &
       NML=indata, &
       IOSTAT=ios, &
       IOMSG=iomsg_text)
 
-IF(ios /= 0) THEN
-  CALL LOG_MSG(LOG_ERROR, 'PELLET_DR', &
-               'Cannot read INDATA from '//TRIM(cn_tmp)//': '// &
-               TRIM(iomsg_text))
-
-  CLOSE(n_tmp, IOSTAT=close_ios)
-  ERROR STOP 1
-ENDIF
-
 CLOSE(n_tmp, &
       IOSTAT=ios, &
       IOMSG=iomsg_text)
-
-IF(ios /= 0) THEN
-  CALL LOG_MSG(LOG_WARNING, 'PELLET_DR', &
-               'Problem closing '//TRIM(cn_tmp)//': '//TRIM(iomsg_text))
-ENDIF
-
-CALL LOG_SET_LEVEL(level)
-
-CALL LOG_MSG(LOG_INFO, 'PELLET_DR', &
-             'Successfully read input from '//TRIM(cn_tmp))
 
 !-------------------------------------------------------------------------------
 ! Set obnoxious output message
@@ -548,13 +516,6 @@ ALLOCATE(cur_rm(n), &
   rpel_cyl_r(:,:)=0
   rpel_cyl_drift_r(:,:)=0
 
-! IF(output) THEN
-!   WRITE(n_out,*) "*******************************************************************************"
-!   WRITE(n_out,*) "* Creating normalized rho grid with ", n, " points and...                    *"
-! ENDIF
-
-CALL LOG_SECTION(LOG_INFO, 'GRID SETUP')
-
 !Set cell grid sizes and first node outside core (ghost or SOL)
 IF(ncsol == 0) THEN
 
@@ -595,42 +556,11 @@ DO i=2,n !Over radial nodes
 
 ENDDO !Over radial nodes
 
-IF(LOG_ENABLED(LOG_INFO)) THEN
-  WRITE(log_text,'(a)') &
-        'Finished grid setup.'
-  CALL LOG_MSG(LOG_INFO,'PELLET_DR', &
-        log_text)
-ENDIF
-IF(LOG_ENABLED(LOG_DEBUG)) THEN
-  WRITE(log_text,'(a,i0)') &
-        'Points in rho grid (n): ',n
-  CALL LOG_MSG(LOG_DEBUG,'PELLET_DR', &
-        log_text)
-  WRITE(log_text,'(a,es14.6,a,i0)') &
-        'SOL thickness (dsol): ',dsol,', with points (ncsol): ',ncsol
-  CALL LOG_MSG(LOG_DEBUG,'PELLET_DR', &
-        log_text)
-ENDIF
-
 !-------------------------------------------------------------------------------
 !Set up MHD equilibrium information
 !-------------------------------------------------------------------------------
-CALL LOG_SECTION(LOG_INFO, 'MHD EQUILIBRIUM/GEOMETRY')
-
 IF(k_equil == 0 .OR. &
    k_equil == 1) THEN
-
-  IF(LOG_ENABLED(LOG_INFO)) THEN
-    IF(k_equil == 0) THEN
-      WRITE(log_text, '(a)') &
-      'Constructing simple equilibrium from parameters in nml_pellet.dat.'
-      CALL LOG_MSG(LOG_INFO, 'PELLET_DR',log_text)
-    ELSE IF(k_equil == 1) THEN
-      WRITE(log_text, '(a,a)') &
-      'Reading inverse coordinate data using AJAX from file: ', cn_eq
-      CALL LOG_MSG(LOG_INFO, 'PELLET_DR',log_text)
-    ENDIF
-  ENDIF
 
   !AJAX option for MHD equilibrium interface
   IF(k_equil == 1) THEN
@@ -700,12 +630,6 @@ IF(k_equil == 0 .OR. &
 
 ELSEIF(k_equil == 2) THEN
 
-  IF(LOG_ENABLED(LOG_INFO)) THEN
-    WRITE(log_text, '(a,a)') &
-    'Reading inverse coordinate data using AJAX from file: ', cn_eq
-    CALL LOG_MSG(LOG_INFO, 'PELLET_DR',log_text)
-  ENDIF
-
   !Open data file for reading
 
   OPEN(NEWUNIT=n_eq, &
@@ -739,7 +663,6 @@ ELSEIF(k_equil == 2) THEN
   IF(iflag /= 0) THEN
 
     CALL WRITE_LINE(n_msg,message,1,1)
-    CALL LOG_MSG(LOG_WARNING,'PELLET_DR','Equilibrium setup iflag /= 0.')
     IF(iflag > 0) GOTO 9999
     iflag=0
     message=''
@@ -751,16 +674,11 @@ ELSE
   !Illegal choice of k_equil
   iflag=1
 
-  WRITE(log_text, '(a,i0,a)') &
-    'Illegal choice of k_equil (=', k_equil, '), please use (0,1,2).'
-  CALL LOG_MSG(LOG_ERROR,'PELLET_DR',log_text)
   message='PELLET_DR/ERROR:illegal k_equil (use 0,1,2)'
   CALL WRITE_LINE(n_msg,message,1,1)
   GOTO 9999
 
 ENDIF
-
-CALL LOG_EQ(r0,a0,bt0,s0,e0,e1,d1,q0,q1)
 
 !Get geometric quantities
 iflag=0
@@ -776,8 +694,6 @@ IF(iflag /= 0) THEN
   IF(iflag > 0) GOTO 9999
 
 ENDIF
-
-CALL LOG_SECTION(LOG_INFO, 'PLASMA PROFILES')
 
 IF(k_readd == 1) THEN
   
@@ -843,18 +759,6 @@ ELSE
   ENDDO
 
 ENDIF
-
-IF(k_readd == 0) THEN
-  WRITE(log_text, '(a,a)') &
-    'Constructing plasma profiles from parameters in file: ', cn_tmp
-  CALL LOG_MSG(LOG_INFO, 'PELLET_DR',log_text)
-ELSE IF(k_readd == 1) THEN
-  WRITE(log_text, '(a,a)') &
-    'Reading plasma profiles from file: ', cn_prof
-  CALL LOG_MSG(LOG_INFO, 'PELLET_DR',log_text)
-ENDIF
-
-CALL LOG_PROF(te_r(1),te_r(n),den_r(1),den_r(n),rho_r(59),te_r(59))
 
 !------------------------------------------------------------------------------
 !Fast ion species
@@ -1040,10 +944,6 @@ vR = rseg_p(1,2) - rseg_p(1,1)
 vZ = rseg_p(3,2) - rseg_p(3,1)
 alpha = ATAN2(vZ,vR)
 
-CALL LOG_SECTION(LOG_INFO, 'TRACK module')
-
-CALL LOG_MSG(LOG_INFO, 'PELLET_DR', &
-             'Entering TRACK module.')
 !Get pellet path
 CALL TRACK(n,rho_rm,2,rseg_p, &
            n_p,irho_p,s_p,iflag,message, &
@@ -1073,8 +973,6 @@ ENDIF
 !-------------------------------------------------------------------------------
 !Call PELLET
 !-------------------------------------------------------------------------------
-CALL LOG_SECTION(LOG_INFO, 'PELLET')
-CALL LOG_MSG(LOG_INFO,'PELLET_DR','Entering PELLET module.')
 CALL PELLET(k_pel,amu_pel,r_pel,v_pel,nc,den_r,te_r,n_p-1,izone_p,s_p, &
             pden_r,iflag,message, &
             NF=nf, &
@@ -1117,13 +1015,7 @@ IF(iflag /= 0) THEN
 
 ENDIF
 
-CALL LOG_SECTION(LOG_INFO,'DRIFT')
-
 IF (K_DRIFT == 0) THEN
-
-  WRITE(log_text, '(a)') &
-    'No grad-B drift scaling included.'
-  CALL LOG_MSG(LOG_INFO,'PELLET_DR',log_text)
 
 ELSE IF (K_DRIFT == 2) THEN
 
@@ -1193,9 +1085,6 @@ IF(K_DRIFT .NE. 0) THEN
                         DVOL_R=dvol_r,RPEL_EVT_P=rpel_evt_p,RPEL_R=rpel_r, &
                         RPEL_DRIFT_R=rpel_drift_r,RPEL_CYL_R=rpel_cyl_r, &
                         RPEL_CYL_DRIFT_R=rpel_cyl_drift_r)
-  WRITE(log_text, '(a,es14.6)') &
-    'Drift distance in major radius Delta R [m]: ', Del_drift
-  CALL LOG_MSG(LOG_INFO,'PELLET_DR',log_text)
 ENDIF
 
 IF(iflag /= 0) THEN
