@@ -25,10 +25,10 @@ IMPLICIT NONE
 
 CONTAINS
 
-  SUBROUTINE LOG_HEADER(cn_runid,cn_device)
+  SUBROUTINE LOG_HEADER(cn_tmp,cn_runid,cn_device)
     !! Obligatory obnoxious header
     CHARACTER(len=*), INTENT(IN) :: &
-      cn_runid,cn_device
+      cn_tmp,cn_runid,cn_device
 
     CHARACTER(len=256) :: id_line
 
@@ -64,12 +64,15 @@ CONTAINS
     CALL WRITE_HEADER_LINE("ORNL's pellet ablation and deposition code")
     CALL WRITE_HEADER_LINE(' ')
 
-    id_line = 'Run ID: '//TRIM(cn_runid)// &
+    id_line = 'Namelist: '//TRIM(cn_tmp)// &
+              '    Run ID: '//TRIM(cn_runid)// &
               '    Device: '//TRIM(cn_device)
+              
 
     IF(LEN_TRIM(id_line) <= 78) THEN
       CALL WRITE_HEADER_LINE(TRIM(id_line))
     ELSE
+      CALL WRITE_HEADER_LINE('Namelist: '//TRIM(cn_tmp))
       CALL WRITE_HEADER_LINE('Run ID: '//TRIM(cn_runid))
       CALL WRITE_HEADER_LINE('Device: '//TRIM(cn_device))
     ENDIF
