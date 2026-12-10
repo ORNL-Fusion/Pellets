@@ -35,31 +35,31 @@ CONTAINS
     WRITE(OUTPUT_UNIT,'(a)') REPEAT('=',80)
 
     WRITE(OUTPUT_UNIT,'(a)') &
-      '                        ___    ____    _   _   _                                '
+      '|                        ___    ____    _   _   _                                |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '                       / _ \  |  _  \ | \ | | | |                               '
+      '|                       / _ \  |  _  \ | \ | | | |                               |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '                      | | | | | ( )_/ |  \| | | |                               '
+      '|                      | | | | | ( )_/ |  \| | | |                               |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '                      | |_| | | |\ \  | |\  | | |___                            '
+      '|                      | |_| | | |\ \  | |\  | | |___                            |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '                       \___/  |_| \_\ |_| \_| |_____|                           '
+      '|                       \___/  |_| \_\ |_| \_| |_____|                           |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '                                                                                '
+      '|                                                                                |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '            _____     ______   _        _        ______   _______               '
+      '|            _____     ______   _        _        ______   _______               |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '           |  __ \   |  ____| | |      | |      |  ____| |__   __|              '
+      '|           |  __ \   |  ____| | |      | |      |  ____| |__   __|              |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '           | |__) |  | |__    | |      | |      | |__       | |                 '
+      '|           | |__) |  | |__    | |      | |      | |__       | |                 |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '           |  ___/   |  __|   | |      | |      |  __|      | |                 '
+      '|           |  ___/   |  __|   | |      | |      |  __|      | |                 |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '           | |       | |____  | |____  | |____  | |____     | |                 '
+      '|           | |       | |____  | |____  | |____  | |____     | |                 |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '           |_|       |______| |______| |______| |______|    |_|                 '
+      '|           |_|       |______| |______| |______| |______|    |_|                 |'
     WRITE(OUTPUT_UNIT,'(a)') &
-      '                                                                                '
+      '|                                                                                |'
 
     CALL WRITE_HEADER_LINE("ORNL's pellet ablation and deposition code")
     CALL WRITE_HEADER_LINE(' ')
@@ -216,8 +216,18 @@ CONTAINS
 
   END SUBROUTINE LOG_PELLET_PARAMS
 
+  SUBROUTINE LOG_OUTPUT_FILES(title,cn_tmp)
+    !! Print output filenames
+    CHARACTER(len=64), INTENT(IN) :: &
+    title,cn_tmp
+
+    WRITE(OUTPUT_UNIT,'(3x,a,t42,a)') &
+        title,TRIM(cn_tmp)
+
+  END SUBROUTINE LOG_OUTPUT_FILES
+
   SUBROUTINE LOG_PRL_WARNING(k_prl)
-    !! PRL module isn't really used, this will warn if k_prl = 1 (on)
+    !! PRL module isn't really used, this will warn if k_prl == 1 (on)
     INTEGER, INTENT(IN) :: k_prl
 
     IF(k_prl == 0) RETURN
