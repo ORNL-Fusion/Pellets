@@ -311,6 +311,10 @@ prlqf=0
 n_tmp=100
 cn_tmp='./nml_pellet.dat'
 
+CALL LOG_HEADER(cn_tmp,cn_runid,cn_device)
+
+CALL LOG_SECTION('READ NAMELIST')
+
 OPEN(UNIT=n_tmp, &
      FILE=cn_tmp, &
      STATUS='old', &
@@ -320,14 +324,35 @@ OPEN(UNIT=n_tmp, &
      IOSTAT=ios, &
      IOMSG=iomsg_text)
 
+IF(ios /= 0) THEN
+  CALL LOG_RUN_STEP('Reading namelist file','FAILED')
+  CALL LOG_ERROR('Could not open '//TRIM(cn_tmp)//': '//TRIM(iomsg_text))
+  ERROR STOP 1
+ENDIF
+
 READ(UNIT=n_tmp, &
       NML=indata, &
       IOSTAT=ios, &
       IOMSG=iomsg_text)
 
+IF(ios /= 0) THEN
+  CALL LOG_RUN_STEP('Reading namelist file','FAILED')
+  CALL LOG_ERROR('Could not read INDATA from '//TRIM(cn_tmp)//': '//TRIM(iomsg_text))
+  ERROR STOP 1
+ENDIF
+
 CLOSE(n_tmp, &
       IOSTAT=ios, &
       IOMSG=iomsg_text)
+
+IF(ios /= 0) THEN
+  CALL LOG_RUN_STEP('Reading namelist file','done(-ish)')
+  CALL LOG_WARNING('Could not close '//TRIM(cn_tmp)//': '//TRIM(iomsg_text))
+ELSE
+  CALL LOG_RUN_STEP('Reading namelist file','done')
+ENDIF
+
+CALL LOG_PELLET_PARAMS(amu_pel,r_pel,v_pel,k_seg_p,rseg_p)
 
 !-------------------------------------------------------------------------------
 !Open output files
@@ -620,6 +645,8 @@ ELSE
 
 ENDIF
 
+CALL LOG_EQUILIBRIUM(k_equil,cn_eq,r0,a0,bt0,cur,q0,q1,e0,e1,d1,s0)
+
 !Get geometric quantities
 iflag=0
 message=''
@@ -699,6 +726,9 @@ ELSE
   ENDDO
 
 ENDIF
+
+CALL LOG_PLASMA_PROFILES(k_readd,cn_prof,den_r(1),den_r(n),te_r(1),te_r(n))
+CALL LOG_PRL_WARNING(k_prl)
 
 !------------------------------------------------------------------------------
 !Fast ion species
@@ -1543,6 +1573,9 @@ label='*** Profiles ***'
 CALL WRITE_OUT1(n_sum,'sum',n,npro,valpro,namepro,unitpro, &
                 descpro,1,LABEL=label)
 
+CALL LOG_OUTPUT_FILES('Summary file',cn_sum)
+CALL LOG_OUTPUT_FILES('Message file',cn_msg)
+
 !Print radial profiles to 1D data file
 n_tmp=20
 cn_tmp='1d_pellet_r'//cn_runid//'.dat'
@@ -1552,6 +1585,8 @@ OPEN(NEWUNIT=n_tmp, &
      FORM='formatted')
 
 CALL WRITE_OUT1(n_tmp,'1d',n,npro,valpro,namepro,unitpro,descpro,-1)
+
+CALL LOG_OUTPUT_FILES('1D pellet profiles',cn_tmp)
 
 CLOSE(n_tmp)
 
@@ -1646,6 +1681,8 @@ OPEN(NEWUNIT=n_tmp, &
      FORM='formatted')
 
 CALL WRITE_OUT1(n_tmp,'1d',n_p,npro,valpro,namepro,unitpro,descpro,-1)
+
+CALL LOG_OUTPUT_FILES('1D pellet path',cn_tmp)
 
 CLOSE(n_tmp)
 
