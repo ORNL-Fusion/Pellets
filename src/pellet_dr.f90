@@ -21,11 +21,12 @@ IMPLICIT NONE
 
 !-------------------------------------------------------------------------------
 !Declaration of namelist input variables
-CHARACTER(len=25) :: &
+CHARACTER(len=1024) :: &
   cn_eq,               & !name of input file for MHD equilibrium data [character]
                          !required only for k_equil=1
-  cn_prof,             & !name of input file for plasma profiles [character]
+  cn_prof                !name of input file for plasma profiles [character]
                          !required only for k_readd=1
+CHARACTER(len=64) ::   &
   cn_runid,            & !Run id to use in output filename
                          !
   cn_device              !name of device for pellet experiment [character]
@@ -856,6 +857,8 @@ IF(nf > 0) THEN
 
 ENDIF
 
+CALL LOG_SECTION('RUN')
+
 !-------------------------------------------------------------------------------
 !Allocate arrays along pellet path and call TRACK for pellet path
 !-------------------------------------------------------------------------------
@@ -934,10 +937,17 @@ kappa = e1
 IF(iflag /= 0) THEN
 
   CALL WRITE_LINE(n_msg,message,1,1)
-  IF(iflag > 0) GOTO 9999
+  CALL LOG_RUN_STEP('Track pellet path','done(-ish)')
+  CALL LOG_WARNING('MESSAGE: '//TRIM(message))
+  IF(iflag > 0) THEN
+    CALL LOG_RUN_STEP('Track pellet path','FAILED')
+    CALL LOG_ERROR('MESSAGE: '//TRIM(message))
+    GOTO 9999
+  ENDIF
   iflag=0
   message=''
-
+ELSE
+  CALL LOG_RUN_STEP('Track pellet path','done')
 ENDIF
 
 !-------------------------------------------------------------------------------
@@ -979,17 +989,20 @@ CALL PELLET(k_pel,amu_pel,r_pel,v_pel,nc,den_r,te_r,n_p-1,izone_p,s_p, &
 IF(iflag /= 0) THEN
 
   CALL WRITE_LINE(n_msg,message,1,1)
+  CALL LOG_RUN_STEP('Pellet ablation and deposition','done(-ish)')
+  CALL LOG_WARNING('MESSAGE: '//TRIM(message))
 ! IF(iflag > 0) GOTO 9999
   iflag=0
   message=''
-
+ELSE
+  CALL LOG_RUN_STEP('Pellet ablation and deposition','done')
 ENDIF
+
+ped_loc = 185
 
 IF (K_DRIFT == 0) THEN
 
 ELSE IF (K_DRIFT == 2) THEN
-
-  ped_loc = 185
 
   CALL BAYLOR_DRIFT(bt0,te_r(1)*1.0e3,te_r(ped_loc)*1.0e3,r_pel*1.0e1,q1, &
                       Del_drift)
@@ -1063,6 +1076,9 @@ IF(iflag /= 0) THEN
   iflag=0
   message=''
 ENDIF
+
+CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),te_r(ped_loc), &
+                alpha,lam,a0,r0,bt0,kappa,q1,Del_drift)
 
 !-------------------------------------------------------------------------------
 !Fractional radius and volume penetrated
