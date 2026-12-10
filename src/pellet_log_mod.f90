@@ -216,13 +216,34 @@ CONTAINS
 
   END SUBROUTINE LOG_PELLET_PARAMS
 
-  SUBROUTINE LOG_OUTPUT_FILES(title,cn_tmp)
+  SUBROUTINE LOG_RUN_STEP(description,status,elapsed)
+    !! Print updates at some step during simulation
+    CHARACTER(len=*), INTENT(IN) :: &
+    description,status
+    REAL(KIND=rspec), INTENT(IN), OPTIONAL :: elapsed
+    CHARACTER(len=64) :: status_text
+
+    IF(PRESENT(elapsed)) THEN
+      WRITE(status_text,'(a," in ",f8.3," s")') &
+        TRIM(status),elapsed
+    ELSE
+      status_text = status
+    ENDIF
+
+    WRITE(OUTPUT_UNIT,'(3x,a,t52,a)') &
+      TRIM(description),TRIM(status_text)
+
+  END SUBROUTINE LOG_RUN_STEP
+
+  SUBROUTINE LOG_OUTPUT_FILES(description,cn_tmp)
     !! Print output filenames
+    CHARACTER(len=*), INTENT(IN) :: &
+    description
     CHARACTER(len=64), INTENT(IN) :: &
-    title,cn_tmp
+    cn_tmp
 
     WRITE(OUTPUT_UNIT,'(3x,a,t42,a)') &
-        title,TRIM(cn_tmp)
+        description,TRIM(cn_tmp)
 
   END SUBROUTINE LOG_OUTPUT_FILES
 
@@ -242,6 +263,28 @@ CONTAINS
     FLUSH(ERROR_UNIT)
 
   END SUBROUTINE LOG_PRL_WARNING
+
+  SUBROUTINE LOG_WARNING(message)
+
+    CHARACTER(len=*), INTENT(IN) :: message
+
+    WRITE(ERROR_UNIT,'(a)') &
+      'WARNING: '//TRIM(message)
+
+    FLUSH(ERROR_UNIT)
+
+  END SUBROUTINE LOG_WARNING
+
+  SUBROUTINE LOG_ERROR(message)
+
+    CHARACTER(len=*), INTENT(IN) :: message
+
+    WRITE(ERROR_UNIT,'(a)') &
+      'ERROR: '//TRIM(message)
+
+    FLUSH(ERROR_UNIT)
+
+  END SUBROUTINE LOG_ERROR
 
   PURE FUNCTION EQUILIBRIUM_SOURCE(k_equil) RESULT(name)
     !! Return selected MHD equilibrium/geometry option
