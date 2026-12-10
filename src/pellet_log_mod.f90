@@ -216,6 +216,130 @@ CONTAINS
 
   END SUBROUTINE LOG_PELLET_PARAMS
 
+  SUBROUTINE LOG_DRIFT( &
+    k_drift,v_pel,r_pel,ne_axis,te_axis,te_ped, &
+    alpha,lambda,a0,r0,bt0,kappa,q_edge,del_drift)
+
+    INTEGER, INTENT(IN) :: k_drift
+
+    REAL(KIND=rspec), INTENT(IN) :: &
+      v_pel,r_pel,ne_axis,te_axis,te_ped, &
+      alpha,lambda,a0,r0,bt0,kappa,q_edge,del_drift
+
+    CALL LOG_SECTION('DRIFT')
+
+    WRITE(OUTPUT_UNIT,'(3x,a,t43,a)') &
+      'Drift model',TRIM(DRIFT_MODEL_NAME(k_drift))
+
+    SELECT CASE(k_drift)
+
+    CASE(0)
+
+      WRITE(OUTPUT_UNIT,'(3x,a,t43,a)') &
+        'Status','No drift applied'
+
+
+    CASE(1)
+
+      WRITE(OUTPUT_UNIT,'(3x,a,t43,a)') &
+        'Status','Unavailable; results are not valid'
+
+      CALL LOG_WARNING( &
+        'Parks drift model is selected but is not currently operational.')
+
+
+    CASE(2)
+
+      WRITE(OUTPUT_UNIT,'(3x,a)') ''
+      WRITE(OUTPUT_UNIT,'(3x,a)') 'Reference'
+      WRITE(OUTPUT_UNIT,'(6x,a)') &
+        'Baylor et al., Nuclear Fusion 47, 1598 (2007)'
+
+      WRITE(OUTPUT_UNIT,'(3x,a)') ''
+      WRITE(OUTPUT_UNIT,'(3x,a)') 'Scaling'
+      WRITE(OUTPUT_UNIT,'(6x,a)') &
+        'Delta R ~ B^(-0.15) Te0^(-0.13) Teped^(0.5)'
+      WRITE(OUTPUT_UNIT,'(6x,a)') &
+        '          r_pel^(0.76) q_edge^(-0.15)'
+
+      WRITE(OUTPUT_UNIT,'(3x,a)') ''
+      WRITE(OUTPUT_UNIT,'(3x,a)') 'Parameters'
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Toroidal magnetic field [T]',bt0
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Axis electron temperature [keV]',te_axis
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Pedestal electron temperature [keV]',te_ped
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Pellet radius [m]',r_pel
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Edge safety factor [-]',q_edge
+
+      WRITE(OUTPUT_UNIT,'(3x,a)') ''
+      WRITE(OUTPUT_UNIT,'(3x,a)') 'Result'
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Major-radius drift distance [m]',del_drift
+
+
+    CASE(3)
+
+      WRITE(OUTPUT_UNIT,'(3x,a)') ''
+      WRITE(OUTPUT_UNIT,'(3x,a)') 'Reference'
+      WRITE(OUTPUT_UNIT,'(6x,a)') &
+        'Koechl et al., EUROfusion Preprint'
+      WRITE(OUTPUT_UNIT,'(6x,a)') &
+        'EFDA-JET-PR(12)57 (2012), Eq. 7.1 and Table 4'
+
+      WRITE(OUTPUT_UNIT,'(3x,a)') ''
+      WRITE(OUTPUT_UNIT,'(3x,a)') 'Scaling'
+      WRITE(OUTPUT_UNIT,'(6x,a)') &
+        'Delta R = C1 (v_p/100)^C2 r_p^C3 ne0^C4 Te0^C5'
+      WRITE(OUTPUT_UNIT,'(6x,a)') &
+        '          (| |alpha| - C6 | + C8)^C7'
+      WRITE(OUTPUT_UNIT,'(6x,a)') &
+        '          (1 - Lambda)^C9 a0^C10 R0^C11'
+      WRITE(OUTPUT_UNIT,'(6x,a)') &
+        '          B0^C12 kappa^C13'
+
+      WRITE(OUTPUT_UNIT,'(3x,a)') ''
+      WRITE(OUTPUT_UNIT,'(3x,a)') 'Parameters'
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Pellet velocity [m/s]',v_pel
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Pellet radius [mm]',r_pel*1.0e3_rspec
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Axis electron density [10^19 m^-3]', &
+        ne_axis*1.0e-19_rspec
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Axis electron temperature [keV]',te_axis
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Injection angle [rad]',alpha
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Impact parameter [-]',lambda
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Minor radius [m]',a0
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Major radius [m]',r0
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Toroidal magnetic field [T]',bt0
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Edge elongation [-]',kappa
+
+      WRITE(OUTPUT_UNIT,'(3x,a)') ''
+      WRITE(OUTPUT_UNIT,'(3x,a)') 'Result'
+      WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Major-radius drift distance [m]',del_drift
+
+
+    CASE DEFAULT
+
+      WRITE(OUTPUT_UNIT,'(3x,a,t43,i0)') &
+        'Invalid k_drift value',k_drift
+
+    END SELECT
+
+  END SUBROUTINE LOG_DRIFT
+
   SUBROUTINE LOG_RUN_STEP(description,status,elapsed)
     !! Print updates at some step during simulation
     CHARACTER(len=*), INTENT(IN) :: &
@@ -351,6 +475,23 @@ CONTAINS
     END SELECT
 
   END FUNCTION INJECTION_COORDS
+
+  PURE FUNCTION DRIFT_MODEL_NAME(k_drift) RESULT(name)
+    !! Return name of selected gradB drift model
+    INTEGER, INTENT(IN) :: &
+    k_drift
+    CHARACTER(len=64) :: name
+
+    SELECT CASE(k_drift)
+    CASE(0); name = 'GradB drift disabled'
+    CASE(1); name = 'Parks scaling [in hospital]'
+    CASE(2); name = 'DIII-D scaling'
+    CASE(3); name = 'HPI2 scaling'
+    CASE DEFAULT
+      name = 'Unknown/invalid selection'
+    END SELECT
+
+  END FUNCTION DRIFT_MODEL_NAME 
 
   PURE FUNCTION ON_OFF(enabled) RESULT(name)
     LOGICAL, INTENT(IN) :: enabled
