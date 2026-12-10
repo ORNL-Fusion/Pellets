@@ -13,11 +13,7 @@ MODULE PELLET_LOG_MOD
 !! - beam parameter section.
 !! - pedestal parameters (k_ped=1).
 !! - PRL parameters (semi-done).
-!! - gradB drift parameters.
-!! - run tracker.
 !! - results summary.
-!! - output filenames. 
-!! - proper warnings/error messages where needed. 
 
 USE ISO_FORTRAN_ENV, ONLY: OUTPUT_UNIT, ERROR_UNIT
 USE SPEC_KIND_MOD
@@ -339,6 +335,26 @@ CONTAINS
     END SELECT
 
   END SUBROUTINE LOG_DRIFT
+
+  SUBROUTINE LOG_RESULTS(pel_ions,rpen,frpen,fvpen,del_drift)
+    !! Print final results
+    REAL(KIND=rspec), INTENT(IN) :: &
+    pel_ions,rpen,frpen,fvpen,del_drift
+
+    CALL LOG_SECTION('RESULTS')
+
+    WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
+      'Number of pellet ions', pel_ions
+    WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
+      'Distance penetrated [m]', rpen
+    WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
+      'Fractional distance penetrated', frpen
+    WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
+      'Fractional volume penetrated', fvpen
+    WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
+      'GradB drift distance [m]', del_drift
+
+  END SUBROUTINE LOG_RESULTS
 
   SUBROUTINE LOG_RUN_STEP(description,status,elapsed)
     !! Print updates at some step during simulation
