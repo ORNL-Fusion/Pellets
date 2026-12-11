@@ -271,9 +271,6 @@ REAL(KIND=rspec), ALLOCATABLE :: &
 
 INTEGER :: icld, ngrid
 
-
-CALL LOG_MSG(LOG_INFO, 'PELLET_MOD', &
-          'Entering PELLET_MOD.')
 !!-------------------------------------------------------------------------------
 !!Initialization
 !!-------------------------------------------------------------------------------
@@ -380,9 +377,6 @@ ELSEIF(k_pel_pl == 5) THEN
   fionc_pl=0
 
 ELSEIF(k_pel_pl == 6) THEN
-
-  CALL LOG_MSG(LOG_INFO, 'PELLET', &
-          'Ablation model choice: (6) Parks Hydrogenic Model NGS-Q.')
 
   !!Parks hydrogenic NGS-Q
   neg_pl=1
