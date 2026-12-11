@@ -143,7 +143,7 @@ LOGICAL :: &
   l_fa,l_fb(3)
 
 CHARACTER(len=256) :: &
-  cn_msg,cn_sum,cn_tmp,cn_out
+  cn_msg,cn_sum,cn_tmp,cn_out,iomsg_text
 
 CHARACTER(len=1) :: &
   cb
