@@ -145,6 +145,9 @@ LOGICAL :: &
 CHARACTER(len=256) :: &
   cn_msg,cn_sum,cn_tmp,cn_out,iomsg_text
 
+CHARACTER(len=120) :: &
+  label,message
+
 CHARACTER(len=1) :: &
   cb
 
