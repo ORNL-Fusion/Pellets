@@ -1,3 +1,6 @@
+# Set minimum required cmake version
+cmake_minimum_required (VERSION 3.19)
+
 set(pellet_sources
     pellet_mod.f90
     ajax_mod.f90
