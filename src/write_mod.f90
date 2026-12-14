@@ -83,7 +83,7 @@ CHARACTER(len=15), ALLOCATABLE :: &
   n(:),u(:)
 
 INTEGER :: &
-  i,j,l1,l2,nx5,nv5,idum(5)
+  i,j,l1,l2,nx5,nv5,idum(5),first_col,last_col
 
 REAL(KIND=rspec) :: &
   rdum(5)
@@ -213,22 +213,25 @@ IF(c_nout == 'sum') THEN
 
   DO j=1,nv5/5
 
+    first_col = 5*(j-1) + 1
+    last_col = 5*j
+
 !Names
     cdum(1)='              i'
-    cdum(2:6)=n(5*(j-1)+1:5)
+    cdum(2:6)=n(first_col:last_col)
     CALL WRITE_LINE(nout,l,0,0)
     CALL WRITE_C(nout,6,cdum,15)
 
 !Units
     cdum(1)='              -'
-    cdum(2:6)=u(5*(j-1)+1:5)
+    cdum(2:6)=u(first_col:last_col)
     CALL WRITE_C(nout,6,cdum,15)
 
 !Values
     DO i=1,nx
 
       idum(1)=i
-      rdum(1:5)=v(i,5*(j-1)+1:5)
+      rdum(1:5)=v(i,first_col:last_col)
       CALL WRITE_IR(nout,1,idum,5,rdum,15,2)
 
     ENDDO
