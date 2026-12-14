@@ -425,7 +425,7 @@ DO i=1,n_seg-1 !Over segments
     ! drds1 = 0.0_rspec
 
       r_flx0(1) = 1.1_rspec*rhomax
-      r_flx0(2) = ATAN2(-r_cyl0(3),r_cyl0(1)-r000)
+      r_flx0(2) = ATAN2(z_axis-r_cyl0(3),r_cyl0(1)-r000)
       r_flx0(3) = r_cyl0(2)
       drds0 = 0.0_rspec
       iflag = 0
@@ -518,9 +518,6 @@ DO i=1,n_seg-1 !Over segments
     CALL TRACK_D(d1,r_cars,g_cars, &
                  r_flx1, &
                  r_car1,r_cyl1,drds1,g_cyl1,tau,iflag,message)
-
-
-    theta_geom = ATAN2(-r_cyl1(3), r_cyl1(1)-r000)
 
     ! theta_test = -1.7235_rspec
     ! zeta_test  = 0.0_rspec
