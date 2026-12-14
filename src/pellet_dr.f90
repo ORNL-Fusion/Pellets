@@ -990,14 +990,18 @@ CALL PELLET(k_pel,amu_pel,r_pel,v_pel,nc,den_r,te_r,n_p-1,izone_p,s_p, &
             RPEL_EVT_P=rpel_evt_p)
 
 !Check messages
-IF(iflag /= 0) THEN
-
+IF(iflag < 0) THEN
   CALL WRITE_LINE(n_msg,message,1,1)
   CALL LOG_RUN_STEP('Pellet ablation and deposition','done(-ish)')
   CALL LOG_WARNING('MESSAGE: '//TRIM(message))
 ! IF(iflag > 0) GOTO 9999
   iflag=0
   message=''
+ELSE IF(iflag > 0) THEN
+  CALL WRITE_LINE(n_msg,message,1,1)
+  CALL LOG_RUN_STEP('Pellet ablation and deposition','FAILED')
+  CALL LOG_ERROR('MESSAGE: '//TRIM(message))
+  GOTO 9999
 ELSE
   CALL LOG_RUN_STEP('Pellet ablation and deposition','done')
 ENDIF
@@ -1081,8 +1085,13 @@ IF(iflag /= 0) THEN
   message=''
 ENDIF
 
-CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),te_r(ped_loc), &
-                alpha,lam,a0,r0,bt0,kappa,q1,Del_drift)
+IF(k_drift == 2) THEN
+  CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),te_r(ped_loc), &
+                 alpha,lam,a0,r0,bt0,kappa,q1,Del_drift)
+ELSE
+  CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),0.0_rspec, &
+                 alpha,lam,a0,r0,bt0,kappa,q1,Del_drift)
+ENDIF
 
 !-------------------------------------------------------------------------------
 !Fractional radius and volume penetrated
