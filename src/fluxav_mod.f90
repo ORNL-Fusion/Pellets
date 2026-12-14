@@ -3522,6 +3522,8 @@ REAL(KIND=rspec) :: &
 !-------------------------------------------------------------------------------
 !Initialize
 !-------------------------------------------------------------------------------
+iflag = 0
+message = ' '
 phitot = 0.0_rspec
 
 rho_rz(:) = 0.0_rspec
@@ -3627,7 +3629,12 @@ DO kk = 1, nk_rz
   m(kk) = kk - 1
 ENDDO
 
-DO jj = 1,nrho
+rc(1,1) = r_surf(1,1)
+zc(1,1) = z_surf(1,1)
+r_fourier(1,:) = rc(1,1)
+z_fourier(1,:) = zc(1,1)
+
+DO jj = 2,nrho
 
   err_max = 0.0_rspec
   err_rms = 0.0_rspec
@@ -3689,7 +3696,7 @@ DO jj = 1,nrho
       err_rms = err_rms + err**2
   ENDDO
   
-  err_rms = SQRT(err_rms/REAL(ntheta,rspec))
+  err_rms = SQRT(err_rms/REAL(npt,rspec))
 
   PRINT *, "surface, max_err, rms_err: ", jj, err_max, err_rms
 
@@ -3780,51 +3787,41 @@ CHARACTER(len=*), INTENT(OUT) :: &
   message                  ! warning or error message
 
 INTEGER :: &
-  ii,npt
+  ii,npt,ncross
 
 REAL(KIND=rspec) :: &
-  twopi,w,denom,theta_fluxav
+  w,ray_r,ray_z,cross0,cross1,r_hit,z_hit
 
 iflag = 0
 message = ' '
 
-twopi = 2.0_rspec*z_pi
-
-theta_fluxav = twopi - MOD(theta_ajax,twopi)
-
-IF(theta_fluxav >= twopi) theta_fluxav = 0.0_rspec
-IF(theta_fluxav < 0.0_rspec) theta_fluxav = theta_fluxav + twopi
-
 npt = mp_f(jsurf)
+ncross = 0
+ray_r=COS(theta_ajax)
+ray_z=-SIN(theta_ajax)
+cross0=(xp_f(1,jsurf)-rmag_f)*ray_z-(yp_f(1,jsurf)-zmag_f)*ray_r
 
+! Intersect the traced polygon with the clockwise ray from the magnetic axis.
 DO ii = 1,npt-1
-
-  IF(theta_fluxav >= ctheta_f(ii,jsurf) .AND. &
-     theta_fluxav <= ctheta_f(ii+1,jsurf)) THEN
-
-    denom = ctheta_f(ii+1,jsurf) - ctheta_f(ii,jsurf)
-
-    IF(denom <= TINY(1.0_rspec)) THEN
-      iflag = 1
-      message = 'FLUXAV_SURFACE_AT_THETA/ERROR:bad theta interval'
-      GOTO 9999
+  cross1=(xp_f(ii+1,jsurf)-rmag_f)*ray_z-(yp_f(ii+1,jsurf)-zmag_f)*ray_r
+  IF((cross0 >= 0.0_rspec) .NEQV. (cross1 >= 0.0_rspec)) THEN
+    w=cross0/(cross0-cross1)
+    r_hit = (1.0_rspec-w)*xp_f(ii,jsurf) + w*xp_f(ii+1,jsurf)
+    z_hit = (1.0_rspec-w)*yp_f(ii,jsurf) + w*yp_f(ii+1,jsurf)
+    IF((r_hit-rmag_f)*ray_r+(z_hit-zmag_f)*ray_z > 0.0_rspec) THEN
+      ncross = ncross+1
+      r = r_hit
+      z = z_hit
     ENDIF
-
-    w = (theta_fluxav - ctheta_f(ii,jsurf))/denom
-
-    r = (1.0_rspec-w)*xp_f(ii,jsurf) + w*xp_f(ii+1,jsurf)
-    z = (1.0_rspec-w)*yp_f(ii,jsurf) + w*yp_f(ii+1,jsurf)
-
-    GOTO 9999
-
   ENDIF
-
+  cross0=cross1
 ENDDO
 
-iflag = 1
-message = 'FLUXAV_SURFACE_AT_THETA/ERROR:theta not found'
-
-9999 CONTINUE
+IF(ncross /= 1) THEN
+  iflag = 1
+  WRITE(message,'(a,i0,a,i0)') 'FLUXAV_SURFACE_AT_THETA/ERROR:surface ',jsurf, &
+                              ' has ray intersections: ',ncross
+ENDIF
 
 END SUBROUTINE FLUXAV_SURFACE_AT_THETA
 

@@ -86,6 +86,7 @@ MODULE AJAX_MOD
 USE SPEC_KIND_MOD
 USE LINEAR1_MOD
 USE SPLINE1_MOD
+USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_IS_FINITE
 IMPLICIT NONE
 
 !!!!-------------------------------------------------------------------------------
@@ -158,7 +159,8 @@ REAL(KIND=rspec), PRIVATE, SAVE, ALLOCATABLE :: &
   rs_3d(:,:,:),        &
   zc_3d(:,:,:),        &
   zs_3d(:,:,:),        &
-  lam_3d(:,:,:)          !!expansion coefficients for lambda [-]
+  lam_3d(:,:,:),       & !!sine expansion coefficients for lambda [-]
+  lamcos_3d(:,:,:)       !!cosine expansion for asymmetric axisymmetric geometry [-]
 
 !!Arrays for flux surface averaging
 REAL(KIND=rspec), PRIVATE, SAVE, ALLOCATABLE :: &  
@@ -179,6 +181,7 @@ REAL(KIND=rspec), PRIVATE, SAVE, ALLOCATABLE :: &
 !!Major and minor radius quantities
 REAL(KIND=rspec), PRIVATE, SAVE :: &    
   r000_3d,             & !!coefficient of (m,n)=(0,0) mode for R at axis [m]
+  z000_3d,             & !!coefficient of (m,n)=(0,0) mode for Z at axis [m]
   rhomin_3d,           & !!inner radial boundary of R,Z domain [rho]
   rhomax_3d,           & !!outer radial boundary of R,Z domain [rho]
   rhores_3d              !!resolution factor for rho [rho]
@@ -815,10 +818,12 @@ IF(l_rzfull_3d) THEN
 
     ENDDO !!Over radial nodes
 
-  !!Parabolic extrapolation to axis (user values ignored)
-    rcmn(1,k)=(rcmn(2,k)*rho(3)**2-rcmn(3,k)*rho(2)**2)/(rho(3)**2-rho(2)**2)
+  !!Preserve the supplied axis position and extrapolate the other modes.
+    IF(k /= km0n0_3d .OR. rho_rz(1) /= 0.0_rspec) THEN
+      rcmn(1,k)=(rcmn(2,k)*rho(3)**2-rcmn(3,k)*rho(2)**2)/(rho(3)**2-rho(2)**2)
+      zcmn(1,k)=(zcmn(2,k)*rho(3)**2-zcmn(3,k)*rho(2)**2)/(rho(3)**2-rho(2)**2)
+    ENDIF
     rsmn(1,k)=(rsmn(2,k)*rho(3)**2-rsmn(3,k)*rho(2)**2)/(rho(3)**2-rho(2)**2)
-    zcmn(1,k)=(zcmn(2,k)*rho(3)**2-zcmn(3,k)*rho(2)**2)/(rho(3)**2-rho(2)**2)
     zsmn(1,k)=(zsmn(2,k)*rho(3)**2-zsmn(3,k)*rho(2)**2)/(rho(3)**2-rho(2)**2)
 
   !!Map R_mn to internal radial grid
@@ -915,6 +920,7 @@ IF(l_rzfull_3d) THEN
 
   !!Set the length scale factors
   r000_3d=rc_3d(1,1,km0n0_3d)
+  z000_3d=zc_3d(1,1,km0n0_3d)
 
 ELSE
   !!Initialization
@@ -1052,6 +1058,7 @@ ELSE
 
   !!Set the length scale factors
   r000_3d=r_3d(1,1,km0n0_3d)
+  z000_3d=0.0_rspec
 
 ENDIF
 
@@ -1421,6 +1428,9 @@ iflag=0
 message=''
 
 !!Coordinates and metrics for iteration
+IF(PRESENT(G_CYL)) G_CYL(:)=0.0_rspec
+IF(PRESENT(GSQRT)) GSQRT=0.0_rspec
+IF(PRESENT(TAU)) TAU=0.0_rspec
 r_flx0(:)=0
 g_cyl0(:)=0
 r_flx1(:)=0
@@ -1686,7 +1696,7 @@ IF (l_rzfull_3d) THEN
       rhom=1
       drhom=0
 
-    ELSEIF(r_flx(1) < rhomax_3d+rhores_3d) THEN
+    ELSEIF(r_flx(1) <= rhomax_3d) THEN
 
       !!Inside last closed surface, rho**|m|
       rhom=rho**mabs_3d(k)
@@ -1745,7 +1755,7 @@ IF (l_rzfull_3d) THEN
     g_cylt(6)=g_cylt(6)+n_3d(k)*(zcx*st - zsx*ct)*rhom
 
     !!Radial derivatives inside R,Z domain
-    IF(r_flx(1) <= rhomax_3d+rhores_3d) THEN
+    IF(r_flx(1) <= rhomax_3d) THEN
 
       !!dR/drho = sum_mn [ rho**m * dR_mn/drho + R_mn *d(rho**m)/drho ]
       !!                   * cos(m*theta-n*zeta)
@@ -1764,7 +1774,7 @@ IF (l_rzfull_3d) THEN
   ENDDO !!Over modes
 
   !!Radial derivatives outside R,Z domain
-  IF(r_flx(1) > rhomax_3d+rhores_3d) THEN
+  IF(r_flx(1) > rhomax_3d) THEN
 
     !!This point is off the grid toward the wall
     ct=COS(m_3d(km1n0_3d)*r_flx(2))
@@ -2117,7 +2127,7 @@ INTEGER  :: &
   k
 
 REAL(KIND=rspec) :: &     
-  value(1:3),cosk,lam,rho
+  value(1:3),cosk,sink,lam,rho,phase
 
 !!-------------------------------------------------------------------------------
 !!Initialization
@@ -2141,12 +2151,19 @@ rho=MAX(rho,rhores_3d)
 !!Loop over the modes     
 DO k=1,klam_3d !!Over modes
 
-  cosk=COS(m_3d(k)*r_flx(2)-n_3d(k)*r_flx(3))
+  phase=m_3d(k)*r_flx(2)-n_3d(k)*r_flx(3)
+  cosk=COS(phase)
   CALL SPLINE1_EVAL(k_vopt,nrho_3d,rho,rho_3d,lam_3d(1:4,1:nrho_3d,k),i,value)
   !!Reintroduce normalization
   lam=value(1)*rho**mabs_3d(k)
   lam_theta=lam_theta+lam*m_3d(k)*cosk
   lam_zeta=lam_zeta-lam*n_3d(k)*cosk
+  IF(ALLOCATED(lamcos_3d)) THEN
+    sink=SIN(phase)
+    CALL SPLINE1_EVAL(k_vopt,nrho_3d,rho,rho_3d,lamcos_3d(:,:,k),i,value)
+    lam=value(1)*rho**mabs_3d(k)
+    lam_theta=lam_theta-lam*m_3d(k)*sink
+  ENDIF
 
 ENDDO !!Over modes
 
@@ -4618,7 +4635,7 @@ END SUBROUTINE AJAX_SHAPE
 
 SUBROUTINE AJAX_GLOBALS(iflag,message, &   
                         R000,PHITOT,RHOMAX,RHOMIN,SIGNBP,SIGNBT,NPER,NRHO, &
-                        NTHETA,NZETA)
+                        NTHETA,NZETA,Z000)
 !!-------------------------------------------------------------------------------
 !!AJAX_GLOBALS gets global characteristics of the data
 !!
@@ -4650,8 +4667,9 @@ REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
   RHOMAX,              & !!outer radial boundary of R,Z domain [rho]
   SIGNBP,              & !!sign of the poloidal magnetic field [-]
                          !!positive is down on outside
-  SIGNBT                 !!sign of the toroidal magnetic field [-]
+  SIGNBT,              & !!sign of the toroidal magnetic field [-]
                          !!positive is counterclockwise from top view
+  Z000                   !!coefficient of (m,n)=(0,0) mode for Z at axis [m]
 
 !!-------------------------------------------------------------------------------
 !!Initialization
@@ -4664,6 +4682,7 @@ message=''
 !!Return values
 !!-------------------------------------------------------------------------------
 IF(PRESENT(R000)) R000=r000_3d
+IF(PRESENT(Z000)) Z000=z000_3d
 IF(PRESENT(PHITOT)) PHITOT=phitot_3d
 IF(PRESENT(RHOMAX)) RHOMAX=rhomax_3d
 IF(PRESENT(RHOMIN)) RHOMIN=rhomin_3d
@@ -4890,6 +4909,7 @@ rho_3d(:)=REAL((/ (i-1,i=1,nrho_3d) /),rspec)*rhomax_3d/(nrho_3d-1)
 !!-------------------------------------------------------------------------------
 !!Lambda
 !!-------------------------------------------------------------------------------
+IF(ALLOCATED(lamcos_3d)) DEALLOCATE(lamcos_3d)
 IF(ALLOCATED(lam_3d)) THEN
 
   !!Check dimensions
@@ -5417,6 +5437,16 @@ DO i=2,nrho_3d !!Over radial nodes
       ! PRINT *, "rcyl_3d: ", rcyl_3d
       ! PRINT *, "zcyl_3d: ", zcyl_3d
 
+      IF(l_rzfull_3d) THEN
+        IF(IEEE_IS_FINITE(gsqrt_3d(i,j,k))) THEN
+          IF(gsqrt_3d(i,j,k) > 0.0_rspec) CYCLE
+        ENDIF
+        iflag=1
+        WRITE(message,'(a,f8.5,a,f8.5)') 'AJAX_INIT_FLUXAV_G/ERROR:invalid Jacobian at rho=', &
+                                        r_flx(1),', theta=',r_flx(2)
+        GOTO 9999
+      ENDIF
+
     ENDDO !!Over toroidal nodes
 
   ENDDO !!Over poloidal nodes
@@ -5470,6 +5500,10 @@ REAL(KIND=rspec) :: &
 !!Initialization
 !!-------------------------------------------------------------------------------
 lam_3d(:,:,:)=0
+IF(l_rzfull_3d) THEN
+  ALLOCATE(lamcos_3d(4,nrho_3d,klam_3d))
+  lamcos_3d(:,:,:)=0
+ENDIF
 g1(:)=0
 g2(:)=0
 
@@ -5497,6 +5531,14 @@ DO k=1,klam_3d !!Over modes
 
       !!Theta averages to find lambda coefficients
       lam_3d(1,i,k)=2*SUM(wtheta_3d*g2)/SUM(wtheta_3d*g1)/m_3d(k) !!Over poloidal nodes
+      IF(ALLOCATED(lamcos_3d)) THEN
+        ! A sine term in d(lambda)/d(theta) integrates to a negative cosine.
+        DO j=1,ntheta_3d
+          theta=(j-1)*dtheta_3d
+          g2(j)=g1(j)*SIN(m_3d(k)*theta)
+        ENDDO
+        lamcos_3d(1,i,k)=-2*SUM(wtheta_3d*g2)/SUM(wtheta_3d*g1)/m_3d(k)
+      ENDIF
 
     ENDDO !!Over radial nodes
 
@@ -5510,6 +5552,12 @@ DO k=1,klam_3d !!Over modes
     CALL SPLINE1_FIT(nrho_3d,rho_3d,lam_3d(:,:,k), &  
                      K_BC1=k_bc1, &    
                      K_BCN=k_bcn)
+    IF(ALLOCATED(lamcos_3d)) THEN
+      lamcos_3d(1,2:nrho_3d,k)=lamcos_3d(1,2:nrho_3d,k)/rho_3d(2:nrho_3d)**mabs_3d(k)
+      lamcos_3d(1,1,k)=(lamcos_3d(1,2,k)*rho_3d(3)**2-lamcos_3d(1,3,k)*rho_3d(2)**2) &
+                       /(rho_3d(3)**2-rho_3d(2)**2)
+      CALL SPLINE1_FIT(nrho_3d,rho_3d,lamcos_3d(:,:,k),K_BC1=k_bc1,K_BCN=k_bcn)
+    ENDIF
 
   ENDIF
 
