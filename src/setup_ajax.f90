@@ -185,6 +185,9 @@ ELSEIF(k_equil==2) THEN
       r_flx(2) = 2.0_rspec*z_pi*REAL(ii-1,rspec)/REAL(ntheta_diag-1,rspec)
 
       CALL AJAX_FLX2CYL(r_flx,r_cyl,iflag_plot,message_plot)
+      IF(iflag_plot == 0) THEN
+        WRITE(89,'(i6,1x,4es20.12)') jj,r_flx(1),r_flx(2),r_cyl(1),r_cyl(3)
+      ENDIF
     ENDDO
   ENDDO
 
