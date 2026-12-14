@@ -142,17 +142,16 @@ REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
 !-------------------------------------------------------------------------------
 !Declaration of local variables
 INTEGER :: &
-  i,ilo,ihit,k,mhalf,j
+  i,ilo,ihit,k,mhalf
 
 REAL(KIND=rspec) :: &
   d0,d1,dseg,drds0,drds1,drds1f,drds_min,drho_min,ds,ds_max,ds_min,r000, &
-  rhomax,sseg,tau,tol,tol1,theta_geom,theta_test,zeta_test
+  rhomax,sseg,tau,tol,tol1,z_axis
 
 REAL(KIND=rspec) :: &
   r_car0(1:3),r_cyl0(1:3),r_flx0(1:3),g_cyl0(1:6), &
   r_car1(1:3),r_cyl1(1:3),r_flx1(1:3),g_cyl1(1:6), &
-  r_cars(1:3),g_cars(1:3),r_cylc(1:3,1:n_seg),b_car(1:3), &
-  r_test(1:3),r_cyl_test(1:3)
+  r_cars(1:3),g_cars(1:3),r_cylc(1:3,1:n_seg),b_car(1:3)
 
 !-------------------------------------------------------------------------------
 !Initialization
@@ -166,7 +165,8 @@ iflag=0
 message=''
 CALL AJAX_GLOBALS(iflag,message, & 
                   RHOMAX=rhomax, &
-                  R000=r000)
+                  R000=r000, &
+                  Z000=z_axis)
 
 !Check messages
 IF(iflag /= 0) THEN
@@ -258,7 +258,7 @@ CALL AJAX_CYL2CAR(r_cyl0,r_car0)
 
 !Flux coordinates
 r_flx0(1)=rhomax
-r_flx0(2)=ATAN2(-r_cyl0(3),r_cyl0(1)-r000)
+r_flx0(2)=ATAN2(z_axis-r_cyl0(3),r_cyl0(1)-r000)
 r_flx0(3)=r_cyl0(2)
 iflag=0
 tau=0.0_rspec
@@ -287,7 +287,7 @@ IF(iflag > 0 .OR. tau < 0.0) THEN
   ! Assume d0 is outside plasma with bad Jacobian and proceed,
   ! but preserve geometric angular/toroidal coordinates.
   r_flx0(1) = 1.1_rspec*rhomax
-  r_flx0(2) = ATAN2(-r_cyl0(3), r_cyl0(1)-r000)
+  r_flx0(2) = ATAN2(z_axis-r_cyl0(3), r_cyl0(1)-r000)
   r_flx0(3) = r_cyl0(2)
 
   g_cyl0(:) = (/1.0_rspec, 0.0_rspec, 0.0_rspec, &
@@ -552,7 +552,7 @@ DO i=1,n_seg-1 !Over segments
     IF(iflag > 0 .OR. tau < 0.0) THEN
 
       r_flx1(1) = 1.1_rspec*rhomax
-      r_flx1(2) = ATAN2(-r_cyl1(3), r_cyl1(1)-r000)
+      r_flx1(2) = ATAN2(z_axis-r_cyl1(3), r_cyl1(1)-r000)
       r_flx1(3) = r_cyl1(2)
       drds1 = 0.0_rspec
       iflag = 0
@@ -1193,9 +1193,15 @@ CALL AJAX_CYL2FLX(r_cyl, &
                   TAU=tau)
 
 !Check messages
-IF (iflag > 0) THEN
-  message = 'TRACK_D/'//message
-  drhods = 0.0_rspec
+IF(iflag > 0) THEN
+  message='TRACK_D/'//message
+  drhods=0.0_rspec
+  RETURN
+ENDIF
+IF(ABS(tau) <= TINY(tau)) THEN
+  iflag=1
+  message='TRACK_D/ERROR:zero Jacobian'
+  drhods=0.0_rspec
   RETURN
 ENDIF
 

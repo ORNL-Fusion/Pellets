@@ -9,6 +9,7 @@ SUBROUTINE SETUP_AJAX(k_equil,n_eq,r0,a0,s0,e0,e1,d1,bt0,q0,q1,n_rho,rho,      &
 !-------------------------------------------------------------------------------
 USE SPEC_KIND_MOD
 USE AJAX_MOD
+USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_IS_FINITE
 USE FLUXAV_MOD, ONLY: FLUXAV_AJAX_SIZES, FLUXAV_AJAX_MOMENTS, &
                       FLUXAV_REG_GRIDS, FLUXAV_WRITE_SURFACES_GRID, &
                       FLUXAV_WRITE_SURFACES, FLUXAV_FULL_MOMENTS
@@ -51,14 +52,14 @@ INTEGER, INTENT(OUT) :: &
 !Declaration of local variables
 INTEGER :: &
   k_pflx, nr_rz, nk_rz, &
-  ii, jj, iflag_plot, ntheta_diag
+  ii, jj, iflag_plot, ntheta_diag, ntheta_check, nrho_check
 
 INTEGER, ALLOCATABLE :: &
   m(:), n(:)
 
 REAL(kind=rspec) :: &
   phitot,q(1:n_rho),v1(1:n_rho),v2(1:n_rho), &
-  r_flx(3), r_cyl(3)
+  r_flx(3), r_cyl(3), tau
 
 REAL(kind=rspec), ALLOCATABLE :: &
   rho_rz(:), q_ajax(:), rmn(:,:), zmn(:,:), &
@@ -69,8 +70,7 @@ REAL(kind=rspec), ALLOCATABLE :: &
 REAL(KIND=rspec), PARAMETER :: &
   z_pi=3.141592654
 
-CHARACTER(len=256) :: &
-  message_plot
+CHARACTER(len=256) :: message_plot
 
 !-------------------------------------------------------------------------------
 !Get data
@@ -96,8 +96,10 @@ ELSEIF(k_equil==2) THEN
   iflag=0
   message=''
   CALL FLUXAV_AJAX_SIZES(nr_rz,nk_rz,iflag,message)
+  IF(iflag > 0) GOTO 9999
 
-  nk_rz = 13
+  ! Resolve strongly shaped EFIT edge contours and their angular derivatives.
+  nk_rz = 49
 
   ALLOCATE(rho_rz(nr_rz), &
            q_ajax(nr_rz))
@@ -108,10 +110,11 @@ ELSEIF(k_equil==2) THEN
 
   CALL FLUXAV_AJAX_MOMENTS(nr_rz,nk_rz,rho_rz,m,n,rmn,zmn, &
                            phitot,q_ajax,iflag,message)
+  IF(iflag > 0) GOTO 9999
 
   k_pflx = 0
 
-  ntheta_diag = 129
+  ntheta_diag = 513
   
   ALLOCATE(rho_diag(nr_rz), &
            theta_diag(ntheta_diag), &
@@ -125,33 +128,75 @@ ELSEIF(k_equil==2) THEN
            z_fourier(nr_rz,ntheta_diag))
   
   CALL FLUXAV_REG_GRIDS(nr_rz,ntheta_diag,rho_diag,theta_diag, &
-                        r_diag,z_diag,iflag_plot,message_plot)
+                        r_diag,z_diag,iflag,message)
+  IF(iflag > 0) GOTO 9999
+
+  OPEN(UNIT=87,FILE='diag_reg_surfaces.dat',STATUS='replace')
+  CALL FLUXAV_WRITE_SURFACES_GRID(87,nr_rz,ntheta_diag,rho_diag,theta_diag, &
+                                 r_diag,z_diag,iflag_plot,message_plot)
+  CLOSE(87)
 
   CALL FLUXAV_FULL_MOMENTS(nr_rz,nk_rz,ntheta_diag,r_diag,z_diag,theta_diag, &
                                rc,rs,zc,zs,r_fourier,z_fourier,iflag,message)
+  IF(iflag > 0) GOTO 9999
+
+  OPEN(UNIT=90,FILE='diag_fourier_surfaces.dat',STATUS='replace')
+  CALL FLUXAV_WRITE_SURFACES_GRID(90,nr_rz,ntheta_diag,rho_diag,theta_diag, &
+                                 r_fourier,z_fourier,iflag_plot,message_plot)
+  CLOSE(90)
 
   CALL AJAX_LOAD_RZLAM(nr_rz,nk_rz,rho_rz,m,n,rmn,zmn, &
                      iflag,message, &
                      K_GRID=0, &
                      NRHO_AJAX=nrho_ajax, &
-                     NTHETA_AJAX=ntheta_ajax, &
-                     NZETA_AJAX=nzeta_ajax, &
+                     NTHETA_AJAX=MAX(ntheta_ajax,4*nk_rz+1), &
+                     NZETA_AJAX=1, &
                      RC=rc, RS=rs, ZC=zc, ZS=zs)
-  
+  IF(iflag > 0) GOTO 9999
+
   DEALLOCATE(rho_diag,theta_diag,r_diag,z_diag,rc,rs,zc,zs,r_fourier,z_fourier)
 
+  ! Include radial spline midpoints and angular samples between integration nodes.
+  nrho_check = 2*(nrho_ajax-1)
+  ntheta_check = 8*(nk_rz-1)
+  r_flx(3) = 0.0_rspec
+  DO jj = 1,nrho_check
+    r_flx(1) = REAL(jj,rspec)/REAL(nrho_check,rspec)
+    DO ii = 1,ntheta_check
+      r_flx(2) = 2.0_rspec*z_pi*REAL(ii-1,rspec)/REAL(ntheta_check,rspec)
+      CALL AJAX_FLX2CYL(r_flx,r_cyl,iflag,message,TAU=tau)
+      IF(iflag > 0) GOTO 9999
+      IF(IEEE_IS_FINITE(tau)) THEN
+        IF(tau > 0.0_rspec) CYCLE
+      ENDIF
+      iflag = 1
+      WRITE(message,'(a,f8.5,a,f8.5)') 'SETUP_AJAX/ERROR:invalid EFIT Jacobian at rho=', &
+                                      r_flx(1),', theta=',r_flx(2)
+      GOTO 9999
+    ENDDO
+  ENDDO
+
+  OPEN(UNIT=89,FILE='diag_ajax_surfaces.dat',STATUS='replace')
+  WRITE(89,'(a)') '# isurf rho theta R Z'
+
   DO jj = 2,nr_rz
-    DO ii = 1,129
+    DO ii = 1,ntheta_diag
       r_flx(1) = rho_rz(jj)
-      r_flx(2) = 2.0_rspec*z_pi*REAL(ii-1,rspec)/REAL(128,rspec)
-      r_flx(3) = 0.0_rspec
+      r_flx(2) = 2.0_rspec*z_pi*REAL(ii-1,rspec)/REAL(ntheta_diag-1,rspec)
 
       CALL AJAX_FLX2CYL(r_flx,r_cyl,iflag_plot,message_plot)
     ENDDO
   ENDDO
 
+  CLOSE(89)
+
+  OPEN(UNIT=88,FILE='diag_fluxav_surfaces.dat',STATUS='replace')
+  CALL FLUXAV_WRITE_SURFACES(88,iflag_plot,message_plot)
+  CLOSE(88)
+
   CALL AJAX_LOAD_MAGFLUX(phitot,k_pflx,nr_rz,rho_rz,q_ajax, &
                          iflag,message)
+  IF(iflag > 0) GOTO 9999
 
   DEALLOCATE(rho_rz,q_ajax,m,n,rmn,zmn)
 
