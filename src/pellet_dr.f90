@@ -244,6 +244,8 @@ nzeta_ajax=21
 cn_eq=''
 cn_prof=''
 cn_device=''
+cn_runid=''
+cn_device=''
 
 !Namelist input - integer
 k_equil=0
@@ -315,10 +317,6 @@ prlqf=0
 n_tmp=100
 cn_tmp='./nml_pellet.dat'
 
-CALL LOG_HEADER(cn_tmp,cn_runid,cn_device)
-
-CALL LOG_SECTION('READ NAMELIST')
-
 OPEN(UNIT=n_tmp, &
      FILE=cn_tmp, &
      STATUS='old', &
@@ -356,6 +354,7 @@ ELSE
   CALL LOG_RUN_STEP('Reading namelist file','done')
 ENDIF
 
+CALL LOG_HEADER(cn_tmp,cn_runid,cn_device)
 CALL LOG_PELLET_PARAMS(amu_pel,r_pel,v_pel,k_seg_p,rseg_p)
 
 !-------------------------------------------------------------------------------
@@ -363,7 +362,7 @@ CALL LOG_PELLET_PARAMS(amu_pel,r_pel,v_pel,k_seg_p,rseg_p)
 !-------------------------------------------------------------------------------
 !Summary
 n_sum=10
-cn_sum='sum_pellet'//cn_runid//'.dat'
+cn_sum='sum_pellet_'//TRIM(cn_runid)//'.dat'
 OPEN(UNIT=n_sum, &
      FILE=cn_sum, &
      STATUS='unknown', &
@@ -371,7 +370,7 @@ OPEN(UNIT=n_sum, &
 
 !Messages
 n_msg=11
-cn_msg='msg_pellet'//cn_runid//'.dat'
+cn_msg='msg_pellet_'//TRIM(cn_runid)//'.dat'
 OPEN(UNIT=n_msg, &
      FILE=cn_msg, &
      STATUS='unknown', &
@@ -931,18 +930,16 @@ CALL TRACK(n,rho_rm,2,rseg_p, &
 ALLOCATE(idxMin(1))
 idxMin(:)=0
 
-idxMin = MINLOC(rflx_p(1,1:n_p))
-
-lam = rflx_p(1,idxMin(1))
 kappa = e1
 
 !Check messages
 IF(iflag /= 0) THEN
 
   CALL WRITE_LINE(n_msg,message,1,1)
-  CALL LOG_RUN_STEP('Track pellet path','done(-ish)')
-  CALL LOG_WARNING('MESSAGE: '//TRIM(message))
-  IF(iflag > 0) THEN
+  IF(iflag < 0) THEN
+    CALL LOG_RUN_STEP('Track pellet path','done(-ish)')
+    CALL LOG_WARNING('MESSAGE: '//TRIM(message))
+  ELSEIF(iflag > 0) THEN
     CALL LOG_RUN_STEP('Track pellet path','FAILED')
     CALL LOG_ERROR('MESSAGE: '//TRIM(message))
     GOTO 9999
@@ -952,6 +949,10 @@ IF(iflag /= 0) THEN
 ELSE
   CALL LOG_RUN_STEP('Track pellet path','done')
 ENDIF
+
+idxMin = MINLOC(rflx_p(1,1:n_p))
+
+lam = rflx_p(1,idxMin(1))
 
 !-------------------------------------------------------------------------------
 !Call PELLET
