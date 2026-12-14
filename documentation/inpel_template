@@ -15,14 +15,11 @@ $indata
 !                   This is only required for k_readd = 1 
 !  cn_device  :     Name of device for pellet experiment [character]
 !                   E.g., D3D, JET etc...
-!  cn_log     :     Level of output detail [in hospital]
-!                   [options to be listed]
 !--------------------------------------------------!
   cn_runid   = 'D3D_VMEC_test'
   cn_eq      = 'wout_test.txt'
   cn_prof    = 'p164661.03605_784'
   cn_device  = 'D3D'
-  cn_log     = 'info'
 !--------------------------------------------------!
 ! Various options and switches
 !--------------------------------------------------!
