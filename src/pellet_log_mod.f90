@@ -205,9 +205,9 @@ CONTAINS
 
     WRITE(OUTPUT_UNIT,'(3x,a,t42,a)') &
       'Pellet injection coordinate system', TRIM(INJECTION_COORDS(k_seg_p))
-    WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
+    WRITE(OUTPUT_UNIT,'(3x,a,t36,3es14.5)') &
       'Launch point', rseg_p(:,1)
-    WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
+    WRITE(OUTPUT_UNIT,'(3x,a,t36,3es14.5)') &
       'Target point', rseg_p(:,2)
 
   END SUBROUTINE LOG_PELLET_PARAMS
