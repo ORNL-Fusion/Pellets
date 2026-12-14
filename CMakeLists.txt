@@ -6,7 +6,7 @@
 cmake_minimum_required (VERSION 3.19)
 
 # Project name
-project (pellet Fortran)
+project (pellet C Fortran)
 
 # Disable in source builds 
 set(CMAKE_DISABLE_IN_SOURCE_BUILD TRUE)
