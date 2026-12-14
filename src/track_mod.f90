@@ -261,10 +261,12 @@ r_flx0(1)=rhomax
 r_flx0(2)=ATAN2(-r_cyl0(3),r_cyl0(1)-r000)
 r_flx0(3)=r_cyl0(2)
 iflag=0
+tau=0.0_rspec
 message=''
 CALL AJAX_CYL2FLX(r_cyl0, &
                   r_flx0,iflag,message, &
-                  G_CYL=g_cyl0)
+                  G_CYL=g_cyl0, &
+                  TAU=tau)
 
 
 !Check messages
@@ -417,10 +419,17 @@ DO i=1,n_seg-1 !Over segments
     ! iflag=0
     ! message=''
 
-    r_flx1(1) = 1.1_rspec*rhomax
-    r_flx1(2) = ATAN2(-r_cyl1(3), r_cyl1(1)-r000)
-    r_flx1(3) = r_cyl1(2)
-    drds1 = 0.0_rspec
+    ! r_flx1(1) = 1.1_rspec*rhomax
+    ! r_flx1(2) = ATAN2(-r_cyl1(3), r_cyl1(1)-r000)
+    ! r_flx1(3) = r_cyl1(2)
+    ! drds1 = 0.0_rspec
+
+      r_flx0(1) = 1.1_rspec*rhomax
+      r_flx0(2) = ATAN2(-r_cyl0(3),r_cyl0(1)-r000)
+      r_flx0(3) = r_cyl0(2)
+      drds0 = 0.0_rspec
+      iflag = 0
+      message = ''
 
   ENDIF
 
@@ -513,18 +522,18 @@ DO i=1,n_seg-1 !Over segments
 
     theta_geom = ATAN2(-r_cyl1(3), r_cyl1(1)-r000)
 
-    theta_test = -1.7235_rspec
-    zeta_test  = 0.0_rspec
+    ! theta_test = -1.7235_rspec
+    ! zeta_test  = 0.0_rspec
 
-    DO j = 1, n_rho
-      r_test(1) = rho(j)
-      r_test(2) = theta_test
-      r_test(3) = zeta_test
+    ! DO j = 1, n_rho
+    !   r_test(1) = rho(j)
+    !   r_test(2) = theta_test
+    !   r_test(3) = zeta_test
 
-      iflag = 0
-      message = ''
-      CALL AJAX_FLX2CYL(r_test, r_cyl_test, iflag, message)
-    ENDDO
+    !   iflag = 0
+    !   message = ''
+    !   CALL AJAX_FLX2CYL(r_test, r_cyl_test, iflag, message)
+    ! ENDDO
 
     !Make sure gradient exceeds minimum
     IF(ABS(drds1) <= drds_min) drds1=SIGN(1.0_rspec,drds1)*tol1*drds_min
@@ -1184,10 +1193,10 @@ CALL AJAX_CYL2FLX(r_cyl, &
                   TAU=tau)
 
 !Check messages
-IF(iflag >0) THEN
-
-  message='TRACK_D/'//message
-
+IF (iflag > 0) THEN
+  message = 'TRACK_D/'//message
+  drhods = 0.0_rspec
+  RETURN
 ENDIF
 
 !drho/ds
