@@ -1001,7 +1001,7 @@ ELSE IF(iflag > 0) THEN
   CALL WRITE_LINE(n_msg,message,1,1)
   CALL LOG_RUN_STEP('Pellet ablation and deposition','FAILED')
   CALL LOG_ERROR('MESSAGE: '//TRIM(message))
-  GOTO 9999
+  STOP 1
 ELSE
   CALL LOG_RUN_STEP('Pellet ablation and deposition','done')
 ENDIF
