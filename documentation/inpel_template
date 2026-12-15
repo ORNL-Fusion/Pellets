@@ -141,6 +141,9 @@ $indata
 ! px_den     :      Electron density profile exponent [-]
 ! qx_den     :      Electron density profile exponent [-]
 ! rl_den     :      Electron density exponential decay length in SOL [m]
+! pedte      :      Pedestal Te value
+! pedne      :      Pedestal ne value
+! pedwid     :      Pedestal Te width
 !--------------------------------------------------!
   r0      = 1.7       
   a0      = 0.565      
@@ -162,6 +165,8 @@ $indata
   px_den  = 4.5        
   qx_den  = 0.075       
   rl_den  = 0.01
+  pedte      = 0.4
+  pedwid     = 0.06
 !--------------------------------------------------!
 ! Beam parameters
 !--------------------------------------------------!
@@ -197,17 +202,12 @@ $indata
 !--------------------------------------------------! 
 ! PRL specific namelist variables
 !--------------------------------------------------!
-! pedte      :      Pedestal Te value
-! pedne      :      Pedestal ne value
-! pedwid     :      Pedestal Te width
 ! fpelprl    :      Fraction of pellet mass unaffected by PRL drift model
 ! prlinjang  :      PRL injection angle
 ! prlq0      :      PRL q0 value
 ! prlqa      :      PRL qa value
 ! prlqf      :      PRL q profile exponent q(r) = (qa-q0) + q0*(1-(r/a)^qf)
 !--------------------------------------------------!       
-  pedte      = 0.4
-  pedwid     = 0.06
   fpelprl    = 0.9
   prlinjang  = 3.1415
   prlq0      = 1.0
