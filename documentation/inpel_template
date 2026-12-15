@@ -125,7 +125,7 @@ $indata
 ! e1         :      Edge elongation normalized to a0 [-]
 ! d1         :      Edge triangularity normalized to a0 [-]
 ! bt0        :      Toroidal field at R0 [T]
-! cur        :      Toroidal plasma current [MA]
+! cur        :      Toroidal plasma current [A]
 ! q0         :      Axial safety factor [-]
 !                   Required only for k_readd /= 1
 !                   te(x)=te1+(te0-te1)*(1-x**px_te)**qx_te
