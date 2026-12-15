@@ -112,6 +112,9 @@ REAL(KIND=rspec) :: &
   px_den,              & !electron density profile exponent [-]
   qx_den,              & !electron density profile exponent [-]
   rl_den,              & !electron density exponential decay length in SOL [m]
+  pedte,               & !pedestal Te value
+  pedne,               & !pedestal ne value
+  pedwid,              & !pedestal Te width
   rvert(5),            & !major radii of vertical chords [m]
   zhorz(5),            & !vertical positions of normal horizontal chords [m]
   pb(3),               & !power in full, half, and third beam components [w]
@@ -128,9 +131,6 @@ REAL(KIND=rspec) :: &
   px_ha,               & !fast alpha h(r) profile exponent
   qx_ha,               & !fast alpha h(r) profile exponent
 ! PRL specific namelist variables
-  pedte,               & !pedestal Te value
-  pedne,               & !pedestal ne value
-  pedwid,              & !pedestal Te width
   fpelprl,             & !fraction of pellet mass unaffected by PRL drift model 
   prlinjang,           & !PRL injection angle
   prlq0,               & !PRL q0 value
