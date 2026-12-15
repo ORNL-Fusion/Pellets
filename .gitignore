@@ -38,5 +38,5 @@ Python/
 # Ignore local doc files
 ./documentation/pellet_docs/
 
-examples/DIII-D
-examples/ST40
+examples/DIII-D/
+examples/ST40/
