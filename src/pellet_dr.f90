@@ -1006,13 +1006,11 @@ ELSE
   CALL LOG_RUN_STEP('Pellet ablation and deposition','done')
 ENDIF
 
-ped_loc = 185
-
 IF (K_DRIFT == 0) THEN
 
 ELSE IF (K_DRIFT == 2) THEN
 
-  CALL BAYLOR_DRIFT(bt0,te_r(1)*1.0e3,te_r(ped_loc)*1.0e3,r_pel*1.0e1,q1, &
+  CALL BAYLOR_DRIFT(bt0,te_r(1)*1.0e3,pedte*1.0e3,r_pel*1.0e1,q1, &
                       Del_drift)
 
   ! IF(output) THEN
