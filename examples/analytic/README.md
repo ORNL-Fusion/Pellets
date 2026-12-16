@@ -8,7 +8,9 @@ From the analytic example root directory (the current directory), assuming the b
 
 `../../build/xpellet`
 
-## Relevant flag settings
+## Some general information about the setup
+
+### Relevant flag settings
 
 - `k_equil = 0`: equilibrium is generated analytically.
 - `k_readd = 0`: plasma profiles are generated analytically.
@@ -17,7 +19,7 @@ From the analytic example root directory (the current directory), assuming the b
 - `k_drift = 0`: no $\nabla B$ drift is applied.
 
 
-## Magnetic equilibrium
+### Magnetic equilibrium
 
 The equilibrium is created using the major and minor radii (`r0`,`a0`), the axis shift (`s0`), the axis and edge elongation (`e0`,`e1`), and the edge triangularity (`d0`). The magnetic equilibrium constructed using the values in the analytic example `nml_pellet.dat` is shown in [Fig. 1](#fig-1). 
 
@@ -25,7 +27,7 @@ The equilibrium is created using the major and minor radii (`r0`,`a0`), the axis
 ![Magnetic Equilibrium](./figs/analytic_example_equilibrium.png) \
 *Fig. 1: The magnetic equilibrium for the analytic example.*
 
-## Plasma profiles
+### Plasma profiles
 
 Profiles for $T_e$ and $n_e$ are generated using `te0, te1, px_te, qx_te,` and `rl_te`, with the pedestal region created with `pedte` and `pedwid` (similarly for the density, `den0, den1,...` etc). The plasma profiles constructed using the values in the analytic example `nml_pellet.dat` are shown in [Fig. 2](#fig-2).
 
@@ -33,7 +35,7 @@ Profiles for $T_e$ and $n_e$ are generated using `te0, te1, px_te, qx_te,` and `
 ![Plasma Profiles](./figs/analytic_example_profiles.png) \
 *Fig. 2: The plasma profiles for the analytic example.*
 
-## Pellet trajectory
+### Pellet trajectory
 
 The launch and target points for the injected pellet's trajectory are set by `rseg_p`. We use the default cylindrical coordinates [R, $\phi$, Z] (flag `k_seg_p = 0`) to define an LFS launch from the outboard midplane. The target point is set just outside the inboard $\rho = 1$ surface: it's unlikely that the pellet won't fully ablate before this point, but we're assuming we don't know how far the pellet will travel into the plasma, so we set it this way to be safe. The pellet trajectory defined in the analytic example `nml_pellet.dat` is shown in [Fig. 3](#fig-3).
 
