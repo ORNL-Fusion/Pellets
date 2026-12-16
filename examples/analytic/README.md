@@ -2,6 +2,12 @@
 
 This simple example demonstrates how to run PELLET using only the input `nml_pellet.dat` namelist file, there's no need for an external GEQDSK (or other) equilibrium file, no experimental plasma profiles, and no machine specific parameters.
 
+## How to run
+
+From the analytic example root directory (the current directory), assuming the build instructions outlined in the main Pellets repository were followed, run
+
+`../../build/xpellet`
+
 ## Relevant flag settings
 
 - `k_equil = 0`: equilibrium is generated analytically.
