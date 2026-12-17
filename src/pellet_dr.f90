@@ -170,7 +170,7 @@ INTEGER, PARAMETER :: &
 REAL(KIND=rspec) :: &
   drp,drso,frpen,fvpen,hnorm,pel_ions,ptemp,q1,raxis,rpen,rsoff,rtot, &
   rdum(5),r_flx(3),r_cyl(3),rseg_c(3,2),volp,volpen,dndlv(4,5),dndlh(4,5), &
-  timndl(4),vR,vZ,alph,dvR,dvZ,Del_drift,alpha,DelR,kappa,lam,rhor_check
+  timndl(4),vR,vZ,alph,Del_drift,alpha,DelR,kappa,lam,rhor_check
 
 REAL(KIND=rspec), ALLOCATABLE :: &
   cur_rm(:),den_r(:),dvol_r(:),pden_r(:),rho_r(:),rho_rm(:),te_r(:), &
@@ -180,7 +180,7 @@ REAL(KIND=rspec), ALLOCATABLE :: &
   src_p(:),rcyl_p(:,:),rflx_p(:,:),rho2r_temp(:,:),rho_temp(:,:),rho2r(:), &
   s_c(:), pedte1(:), pedte2(:), pedne1(:), pedne2(:), prlq_r(:), prldep(:), &
   r_shifted(:,:),rho_r_shifted(:,:),dvol_r_point(:),rho_r_map(:),shifted_pro(:), &
-  Rtraj(:),Ztraj(:),R2rho(:,:),Z2phi(:,:),conv_check(:,:),flx_check(:),cyl_check(:), &
+  conv_check(:,:),flx_check(:),cyl_check(:), &
   drp_arr(:),ds_r(:),ds_drift_r(:),delta_ne_drift_r(:), &
   te_post_r(:),te_drift_post_r(:),ne_post_r(:),ne_drift_post_r(:), &
   rpel_evt_p(:),rpel_drift_r(:),rpel_r(:), &
@@ -374,7 +374,7 @@ n_sum=10
 cn_sum='sum_pellet_'//TRIM(cn_runid)//'.dat'
 OPEN(UNIT=n_sum, &
      FILE=cn_sum, &
-     STATUS='unknown', &
+     STATUS='replace', &
      FORM='formatted')
 
 !Messages
@@ -382,7 +382,7 @@ n_msg=11
 cn_msg='msg_pellet_'//TRIM(cn_runid)//'.dat'
 OPEN(UNIT=n_msg, &
      FILE=cn_msg, &
-     STATUS='unknown', &
+     STATUS='replace', &
      FORM='formatted')
 
 !-------------------------------------------------------------------------------
@@ -891,10 +891,6 @@ ALLOCATE(irho_p(6*n), &
          rho_r_shifted(3,n), &
          rcyl_p(3,6*n), &
          rflx_p(3,6*n), &
-         Rtraj(n), &
-         Ztraj(n), &
-         R2rho(3,n), &
-         Z2phi(3,n), &
          conv_check(3,n), &
          flx_check(3), &
          cyl_check(3))
@@ -916,10 +912,6 @@ ALLOCATE(irho_p(6*n), &
   rho2r(:)=0
   r_shifted(:,:)=0
   rho_r_shifted(:,:)=0
-  Rtraj(:)=0
-  Ztraj(:)=0
-  R2rho(:,:)=0
-  Z2phi(:,:)=0
   conv_check(:,:)=0
   flx_check(:)=0
   cyl_check(:)=0
@@ -1356,18 +1348,6 @@ descpro(npro)='Normalized toroidal flux grid - ' &
               //'proportional to square root toroidal flux'
 valpro(:,npro)=rho_r(:)
 
-npro=npro+1
-namepro(npro)='rho'
-unitpro(npro)='[-]'
-descpro(npro)='Trajectory rho grid'
-valpro(:,npro)=Z2phi(1,:)
-
-npro=npro+1
-namepro(npro)='phi'
-unitpro(npro)='[-]'
-descpro(npro)='Trajectory phi grid'
-valpro(:,npro)=Z2phi(2,:)
-
 !Geometry
 npro=npro+1
 namepro(npro)='dVol'
@@ -1561,7 +1541,7 @@ n_tmp=20
 cn_tmp='1d_pellet_r'//TRIM(cn_runid)//'.dat'
 OPEN(NEWUNIT=n_tmp, &
      FILE=cn_tmp, &
-     STATUS='unknown', &
+     STATUS='replace', &
      FORM='formatted')
 
 CALL WRITE_OUT1(n_tmp,'1d',n,npro,valpro,namepro,unitpro,descpro,-1)
@@ -1657,7 +1637,7 @@ n_tmp=20
 cn_tmp='1d_pellet_p.dat'
 OPEN(NEWUNIT=n_tmp, &
      FILE=cn_tmp, &
-     STATUS='unknown', &
+     STATUS='replace', &
      FORM='formatted')
 
 CALL WRITE_OUT1(n_tmp,'1d',n_p,npro,valpro,namepro,unitpro,descpro,-1)
