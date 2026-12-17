@@ -40,3 +40,9 @@ Python/
 
 examples/DIII-D/
 examples/ST40/
+examples/**/msg_pellet*.dat
+examples/**/sum_pellet*.dat
+examples/**/1d_pellet_*.dat
+examples/**/diag_*.dat
+examples/**/pellet.out
+examples/**/pellet.err
