@@ -21,7 +21,7 @@ From the analytic example root directory (the current directory), assuming the b
 
 ### Magnetic equilibrium
 
-The equilibrium is created using the major and minor radii (`r0`,`a0`), the axis shift (`s0`), the axis and edge elongation (`e0`,`e1`), and the edge triangularity (`d0`). The magnetic equilibrium constructed using the values in the analytic example `nml_pellet.dat` is shown in [Fig. 1](#fig-1). 
+The equilibrium is created using the major and minor radii (`r0`,`a0`), the axis shift (`s0`), the axis and edge elongation (`e0`,`e1`), and the edge triangularity (`d1`). The magnetic equilibrium constructed using the values in the analytic example `nml_pellet.dat` is shown in [Fig. 1](#fig-1). 
 
 <a id="fig-1"></a>
 ![Magnetic Equilibrium](./figs/analytic_example_equilibrium.png) \
