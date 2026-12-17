@@ -2113,11 +2113,6 @@ tinf=te*1.0e3
 rpcm=rp*1.0e2
 dinf=den*1.0e-6
 
-! d_emc=5.0e22
-! d_emc_cm=d_emc*1.0e-6
-! t_emc=365
-! rp_emc=1.5*1.0e-2
-
 !! Determination of coefficients
 gam = 7/5.
 lam = 0.961
@@ -2133,14 +2128,6 @@ Lst = 8.62e-15*A
 Loss = 2*Lst/Est
 lamst = sig + loss
 Coef = ((gam-1)**0.333 * lam)/(rhat**1.333 * qhat**0.333)
-
-! Est_emc = 2*t_emc/ehat
-! sig_emc = (8.8e-13/ Est_emc**1.71) - 1.62e-12/Est_emc**1.932
-! A_emc = 1./((Est_emc/100)**0.823 + 1/((Est_emc/60)**0.125) + 1/((Est_emc/48)**1.94))
-! Lst_emc = 8.62e-15*A_emc
-! Loss_emc = 2*Lst_emc/Est_emc
-! lamst_emc = sig_emc + loss_emc
-! Coef_emc = ((gam-1)**0.333 * lam)/(rhat**1.333 * qhat**0.333)
 
 !!-------------------------------------------------------------------------------
 !!Calculate ablation rate
