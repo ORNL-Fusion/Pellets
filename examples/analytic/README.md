@@ -14,7 +14,7 @@ From the analytic example root directory (the current directory), assuming the b
 
 - `k_equil = 0`: equilibrium is generated analytically.
 - `k_readd = 0`: plasma profiles are generated analytically.
-- `k_pel = 6`: Parks-Q ablation model [ref].
+- `k_pel = 6`: "Parks-Q" ablation model [Parks, P. B. and Turnbull, R. J. (1978)](https://doi.org/10.1063/1.862088).
 - `k_ped = 1`: the plasma profiles include an analytic pedestal model. 
 - `k_drift = 0`: no $\nabla B$ drift is applied.
 
