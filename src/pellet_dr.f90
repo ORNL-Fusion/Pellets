@@ -152,7 +152,7 @@ CHARACTER(len=1) :: &
   cb
 
 INTEGER :: &
-  n_msg,n_sum,n_tmp,n_out,n_eq,ped_loc,ios,close_ios
+  n_msg,n_sum,n_tmp,n_out,n_eq,ios,close_ios
 
 INTEGER :: &
   i,i0,idum(5),ii,j,jj,kk,n,n_c,n_p,nc,nefmax,nf,iflag, &
@@ -1013,58 +1013,10 @@ ELSE IF (K_DRIFT == 2) THEN
   CALL BAYLOR_DRIFT(bt0,te_r(1)*1.0e3,pedte*1.0e3,r_pel*1.0e1,q1, &
                       Del_drift)
 
-  ! IF(output) THEN
-
-  !   WRITE(n_out,*) "* DIII-D DRIFT SCALING, L.R. Baylor etal 2007 Nucl.Fusion 47 1598             *"
-  !   WRITE(n_out,*) "* Eq (2): Delta R ~ B^(-0.15)*Te0^(-0.13)*Teped^(0.5)*r_pel^(0.76)*qa^(-0.15) *"
-  !   WRITE(n_out,*) "*******************************************************************************"
-  !   WRITE(n_out,*) "*******************************************************************************"
-  !   WRITE(n_out,*) "* PARAMETERS USED IN DRIFT SCALING                                            *"
-  !   WRITE(n_out,*) "*******************************************************************************"
-  !   WRITE(n_out,*) "Magnetic field B                       : ", bt0, " [T]"
-  !   WRITE(n_out,*) "Central electron temperature Te0       : ", te_r(1)*1.0e3, " [eV]"
-  !   WRITE(n_out,*) "Pedestal electron temperature Teped    : ", te_r(ped_loc)*1.0e3, " [eV]"
-  !   WRITE(n_out,*) "Pellet radius r_ped                    : ", r_pel*1.0e1, " [cm]"
-  !   WRITE(n_out,*) "Edge safety factor q                   : ", q1, " [-]"
-  !   WRITE(n_out,*) "*******************************************************************************"
-
-  !   WRITE(n_out,*) "Drift distance in major radius Delta R : ", Del_drift, " [m]"
-
-  ! ENDIF
-
 ELSE IF (K_DRIFT == 3) THEN
   
   CALL HPI2_DRIFT(v_pel,r_pel*1.0e3,den_r(1)*1.0e-19,te_r(1),ALPHA,LAM, &
                   a0,r0,bt0,KAPPA,Del_drift)
-                  
-  ! IF(output) THEN
-
-  !   WRITE(n_out,*) "* HPI2 DRIFT SCALING, Köchl, Florian, et al. EUROfusion Preprint              *"
-  !   WRITE(n_out,*) "*                     EFDA-JET-PR (12) 57 (2012)                              *"
-  !   WRITE(n_out,*) "* Eq (7.1): Delta R ~ C1*((v_p/100)**C2)*(r_p**C3)*(ne0**C4)*(Te0**C5)        *"
-  !   WRITE(n_out,*) "*           *((ABS(ABS(alpha) - C6)+C8)**C7)*((1.0 - Lambda)**C9)             *" 
-  !   WRITE(n_out,*) "*           *(a0**C10)*(R0**C11)*(B0**C12)*(kappa**C13)                       *"
-  !   WRITE(n_out,*) "* See Table 4 for C1-13 coefficients.                                         *"
-  !   WRITE(n_out,*) "*******************************************************************************"
-  !   WRITE(n_out,*) "*******************************************************************************"
-  !   WRITE(n_out,*) "* PARAMETERS USED IN DRIFT SCALING                                            *"
-  !   WRITE(n_out,*) "*******************************************************************************"
-  !   WRITE(n_out,*) "Pellet velocity v_pel                  : ", v_pel, " [m/s]"
-  !   WRITE(n_out,*) "Pellet radius r_pel                    : ", r_pel*1.0e3, " [mm]"
-  !   WRITE(n_out,*) "Axis electron density den_r            : ", den_r(1)*1.0e-19, " [10**19 1/m**3]"
-  !   WRITE(n_out,*) "Axis electron temperature te_r         : ", te_r(1), " [eV]"
-  !   WRITE(n_out,*) "Pellet injection angle alpha           : ", ALPHA, " [rad]"
-  !   WRITE(n_out,*) "Impact parameter Lambda                : ", LAM, " [-]"
-  !   WRITE(n_out,*) "Minor radius a0                        : ", a0, " [m]"
-  !   WRITE(n_out,*) "Major radius r0                        : ", r0, " [m]"
-  !   WRITE(n_out,*) "Magnetic field B                       : ", bt0, " [-]"
-  !   WRITE(n_out,*) "Plasma elongation close to sep kappa   : ", KAPPA, " [-]"
-  !   WRITE(n_out,*) "*******************************************************************************"
-
-  !   WRITE(n_out,*) "Drift distance in major radius Delta R : ", Del_drift, " [m]"
-
-  ! ENDIF
-
 
 ENDIF
 
@@ -1084,7 +1036,7 @@ IF(iflag /= 0) THEN
 ENDIF
 
 IF(k_drift == 2) THEN
-  CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),te_r(ped_loc), &
+  CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),te_r(pedte), &
                  alpha,lam,a0,r0,bt0,kappa,q1,Del_drift)
 ELSE
   CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),0.0_rspec, &
