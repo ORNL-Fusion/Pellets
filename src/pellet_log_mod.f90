@@ -134,7 +134,7 @@ CONTAINS
     WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
       'Toroidal magnetic field [T]', bt0
     WRITE(OUTPUT_UNIT,'(3x,a,es14.5)') &
-      'Toroidal plasma current [MA]', cur
+      'Toroidal plasma current [A]', cur
     WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
       'Safety factor axis/edge [-]', q0, q1
     WRITE(OUTPUT_UNIT,'(3x,a,2es14.5)') &
