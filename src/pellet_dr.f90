@@ -1558,7 +1558,7 @@ CALL LOG_OUTPUT_FILES('Message file',cn_msg)
 
 !Print radial profiles to 1D data file
 n_tmp=20
-cn_tmp='1d_pellet_r'//cn_runid//'.dat'
+cn_tmp='1d_pellet_r'//TRIM(cn_runid)//'.dat'
 OPEN(NEWUNIT=n_tmp, &
      FILE=cn_tmp, &
      STATUS='unknown', &
