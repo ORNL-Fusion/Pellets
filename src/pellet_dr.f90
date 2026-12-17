@@ -354,6 +354,15 @@ ELSE
   CALL LOG_RUN_STEP('Reading namelist file','done')
 ENDIF
 
+SELECT CASE (k_drift)
+CASE (0, 2, 3)
+CASE (1)
+  CALL LOG_ERROR('k_drift=1: Parks drift model is currently in hospital.')
+  ERROR STOP 1
+CASE DEFAULT
+  CALL LOG_ERROR('Invalid k_drift; supported values are 0, 2, and 3.')
+  ERROR STOP 1
+END SELECT
 CALL LOG_HEADER(cn_tmp,cn_runid,cn_device)
 CALL LOG_PELLET_PARAMS(amu_pel,r_pel,v_pel,k_seg_p,rseg_p)
 
@@ -1006,19 +1015,16 @@ ELSE
   CALL LOG_RUN_STEP('Pellet ablation and deposition','done')
 ENDIF
 
-IF (K_DRIFT == 0) THEN
+Del_drift = 0.0_rspec
 
-ELSE IF (K_DRIFT == 2) THEN
-
+SELECT CASE (k_drift)
+CASE(0)
+CASE(2)
   CALL BAYLOR_DRIFT(bt0,te_r(1)*1.0e3,pedte*1.0e3,r_pel*1.0e1,q1, &
                       Del_drift)
-
-ELSE IF (K_DRIFT == 3) THEN
-  
+CASE(3)
   CALL HPI2_DRIFT(v_pel,r_pel*1.0e3,den_r(1)*1.0e-19,te_r(1),ALPHA,LAM, &
                   a0,r0,bt0,KAPPA,Del_drift)
-
-ENDIF
 
 IF(K_DRIFT .NE. 0) THEN
   CALL APPLY_DRIFTS(k_drift,ncplas,n,(n_p - 1),rho_r,rho_rm,izone_p,rcyl_p,rflx_p, &
@@ -1035,13 +1041,8 @@ IF(iflag /= 0) THEN
   message=''
 ENDIF
 
-IF(k_drift == 2) THEN
-  CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),te_r(pedte), &
-                 alpha,lam,a0,r0,bt0,kappa,q1,Del_drift)
-ELSE
-  CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),0.0_rspec, &
-                 alpha,lam,a0,r0,bt0,kappa,q1,Del_drift)
-ENDIF
+CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),pedte, &
+                alpha,lam,a0,r0,bt0,kappa,q1,Del_drift)
 
 !-------------------------------------------------------------------------------
 !Fractional radius and volume penetrated
