@@ -40,7 +40,7 @@ Profiles for $T_e$ and $n_e$ are generated using `te0, te1, px_te, qx_te,` and `
 The launch and target points for the injected pellet's trajectory are set by `rseg_p`. We use the default cylindrical coordinates [R, $\phi$, Z] (flag `k_seg_p = 0`) to define an LFS launch from the outboard midplane. The target is set near the magnetic axis at $R = 1.70$ m. The pellet trajectory defined in the analytic example `nml_pellet.dat` is shown in [Fig. 3](#fig-3).
 
 > [!Note]
-> In this example we know that the pellet fully ablates before reaching the prescribed target point. In many cases this may not be known and the target point can be set outside the plasma: then, a (harmless) outside-domain warning will be generated when the pellet trajectory is tracked.
+> In this example we know that the pellet fully ablates before reaching the prescribed target point. In many cases this may not be known and the target point can be set such that the trajectory covers the entire plasma (and a little beyond $\rho=1$): then, a (harmless) outside-domain warning will be generated when the pellet trajectory is tracked.
 
 <a id="fig-3"></a>
 ![Pellet Trajectory](./figs/analytic_example_trajectory.png) \
