@@ -1017,6 +1017,7 @@ CASE(2)
 CASE(3)
   CALL HPI2_DRIFT(v_pel,r_pel*1.0e3,den_r(1)*1.0e-19,te_r(1),ALPHA,LAM, &
                   a0,r0,bt0,KAPPA,Del_drift)
+END SELECT
 
 IF(K_DRIFT .NE. 0) THEN
   CALL APPLY_DRIFTS(k_drift,ncplas,n,(n_p - 1),rho_r,rho_rm,izone_p,rcyl_p,rflx_p, &
