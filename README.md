@@ -73,15 +73,7 @@ To the best of the maintainer’s knowledge, source code in the `master` branch 
 Development on the following list of branches was done with assistance from OpenAI Codex/ChatGPT:
 
 - `develop`
-- `chore/add-debug-logging`
-- `chore/cleanup-old-prints`
-- `chore/reintroduce-python-tools`
-- `chore/update-cmake`
-- `docs/add-doxygen`
-- `feature/eqdsk-ajax-surfaces`
 - `feature/include-gradb-drifts`
-- `feature/netcdf-output-writer`
-- `test/analytic-example`
 
 AI was used for e.g., implementation suggestions, refactoring, tests, documentation, and debugging. 
 All AI-assisted changes were reviewed, adapted, and tested by the repository maintainer, who remains responsible for the resulting code.
