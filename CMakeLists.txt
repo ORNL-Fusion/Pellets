@@ -8,6 +8,8 @@ cmake_minimum_required (VERSION 3.19)
 # Project name
 project (pellet C Fortran)
 
+include(CTest)
+
 # Disable in source builds 
 set(CMAKE_DISABLE_IN_SOURCE_BUILD TRUE)
 
@@ -30,6 +32,10 @@ find_package(netCDF CONFIG REQUIRED)
 find_package(netCDF-Fortran CONFIG REQUIRED)
 
 add_subdirectory(src)
+
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
 
 if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
     target_compile_options(xpellet PRIVATE
