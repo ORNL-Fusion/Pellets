@@ -86,6 +86,7 @@ MODULE AJAX_MOD
 USE SPEC_KIND_MOD
 USE LINEAR1_MOD
 USE SPLINE1_MOD
+USE PELLET_LOG_MOD
 USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_IS_FINITE
 IMPLICIT NONE
 
@@ -5759,5 +5760,82 @@ IF(ALLOCATED(fspl)) THEN
 ENDIF
 
 END SUBROUTINE AJAX_LOAD_LAMBDA
+
+SUBROUTINE AJAX_FIND_MIDPLANE(rho_r,nr_r,rin_out,rout_out,iflag,message)
+
+  INTEGER, INTENT(IN) :: &
+    nr_r
+
+  REAL(KIND=rspec), INTENT(IN) :: &
+    rho_r(nr_r)
+
+  REAL(KIND=rspec), INTENT(OUT) :: &
+    rin_out(nr_r),             &
+    rout_out(nr_r)
+
+  CHARACTER(len=*), INTENT(OUT) :: &
+    message                !!warning or error message [character]
+
+  INTEGER, INTENT(OUT) :: &
+    iflag                  !!error and warning flag [-]
+                          !!=-1 warning
+                          !!=0 none
+                          !!=1 error
+
+  REAL(KIND=rspec), PARAMETER :: &
+    ztol = 1.0e-6_rspec
+  
+  REAL(KIND=rspec) :: &
+    zaxis
+
+  REAL(KIND=rspec) :: &
+    r_flx(3),       &
+    r_cyl(3)
+
+  INTEGER :: &
+    ii
+
+  iflag = 0
+  message = ''
+  r_flx(:) = 0.0_rspec
+  r_cyl(:) = 0.0_rspec
+
+  CALL AJAX_GLOBALS(iflag,message,Z000=zaxis)
+
+  r_flx(3) = 0.0_rspec
+
+  r_flx(2) = 0.0_rspec
+
+  DO ii=1,nr_r
+
+    r_flx(1) = rho_r(ii)
+    CALL AJAX_FLX2CYL(r_flx,r_cyl,iflag,message)
+    rout_out(ii) = r_cyl(1)
+
+    IF(ABS(r_cyl(3) - zaxis) > ztol) THEN
+      CALL LOG_RUN_STEP('Finding LFS rho intersection with midplane','FAILED')
+      CALL LOG_ERROR('Z of midplane intersection not within tolerance.')
+      ERROR STOP 1
+    ENDIF
+  
+  ENDDO
+
+  r_flx(2) = z_pi
+
+  DO ii=1,nr_r
+
+    r_flx(1) = rho_r(ii)
+    CALL AJAX_FLX2CYL(r_flx,r_cyl,iflag,message)
+    rin_out(ii) = r_cyl(1)
+
+    IF(ABS(r_cyl(3) - zaxis) > ztol) THEN
+      CALL LOG_RUN_STEP('Finding HFS rho intersection with midplane','FAILED')
+      CALL LOG_ERROR('Z of midplane intersection not within tolerance.')
+      ERROR STOP 1
+    ENDIF
+  
+  ENDDO
+
+END SUBROUTINE AJAX_FIND_MIDPLANE
 
 END MODULE AJAX_MOD
