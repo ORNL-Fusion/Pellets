@@ -200,7 +200,8 @@ rhop_x(1:nx_xy)=(psi_x(1:nx_xy)-psi_x(1))/(psi_x(nx_xy)-psi_x(1))
 END SUBROUTINE READ_EFIT_EQDSK
 
 SUBROUTINE PELLET_EFIT(nin,cnin,nr_r,rhot_r, &
-                       r0,a0,bt0,s0,e0,e1,d1,q0,q1,iflag,message)
+                       r0,a0,bt0,s0,e0,e1,d1,q0,q1,iflag,message, &
+                       RIN_OUT,ROUT_OUT,ZMAG_OUT)
 !-------------------------------------------------------------------------------
 !PELLET_EFIT generates plasma geometry information for PELLET by reading an
 !  EQDSK file, calling FLUXAV_LOAD to load the data in the FLUXAV module,
@@ -240,6 +241,13 @@ REAL(KIND=rspec), INTENT(OUT) :: &
   q1,                  & !edge sagety factor [-]
   r0,                  & !major radius, center of boundary flux suface [m]
   s0                     !axis shift normalized to a0 [-]
+
+REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
+  RIN_OUT(nr_r),             & !! Major radius of rho intersecting the HFS midplane (z = zmag)
+  ROUT_OUT(nr_r)               !! Major radius of rho intersecting the LFS midplane (z = zmag)
+
+REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
+  ZMAG_OUT               !! z coordinate of the magnetic axis
   
 
 !-------------------------------------------------------------------------------
@@ -362,6 +370,10 @@ CALL FLUXAV(k_grid,nr_r,rhot_r, &
             ftrap_r,gph_r,gr2bm2_r,grho1_r,grho2_r,grth_r,gth_r,phit_r, &
             psi_r,q_r,r2_r,rin_r,rm2_r,rout_r,vol_r,vp_r, &
             iflag,message)
+
+IF (PRESENT(RIN_OUT)) RIN_OUT = rin_r
+IF (PRESENT(ROUT_OUT)) ROUT_OUT = rout_r
+IF (PRESENT(ZMAG_OUT)) ZMAG_OUT = zmag
 
 !Check messages
 IF(iflag /= 0) THEN
