@@ -201,7 +201,7 @@ END SUBROUTINE READ_EFIT_EQDSK
 
 SUBROUTINE PELLET_EFIT(nin,cnin,nr_r,rhot_r, &
                        r0,a0,bt0,s0,e0,e1,d1,q0,q1,iflag,message, &
-                       RIN_OUT,ROUT_OUT,ZMAG_OUT)
+                       RIN_OUT,ROUT_OUT,RMAG_OUT,ZMAG_OUT)
 !-------------------------------------------------------------------------------
 !PELLET_EFIT generates plasma geometry information for PELLET by reading an
 !  EQDSK file, calling FLUXAV_LOAD to load the data in the FLUXAV module,
@@ -247,7 +247,8 @@ REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
   ROUT_OUT(nr_r)               !! Major radius of rho intersecting the LFS midplane (z = zmag)
 
 REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
-  ZMAG_OUT               !! z coordinate of the magnetic axis
+  RMAG_OUT,             & !! r coordinate of the magnetic axis     
+  ZMAG_OUT                !! z coordinate of the magnetic axis
   
 
 !-------------------------------------------------------------------------------
@@ -373,6 +374,7 @@ CALL FLUXAV(k_grid,nr_r,rhot_r, &
 
 IF (PRESENT(RIN_OUT)) RIN_OUT = rin_r
 IF (PRESENT(ROUT_OUT)) ROUT_OUT = rout_r
+IF (PRESENT(RMAG_OUT)) RMAG_OUT = rmag
 IF (PRESENT(ZMAG_OUT)) ZMAG_OUT = zmag
 
 !Check messages
