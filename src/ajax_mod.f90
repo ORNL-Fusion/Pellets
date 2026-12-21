@@ -5761,7 +5761,7 @@ ENDIF
 
 END SUBROUTINE AJAX_LOAD_LAMBDA
 
-SUBROUTINE AJAX_FIND_MIDPLANE(rho_r,nr_r,rin_out,rout_out,iflag,message)
+SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,iflag,message)
 
   INTEGER, INTENT(IN) :: &
     nr_r
