@@ -5802,37 +5802,53 @@ SUBROUTINE AJAX_FIND_MIDPLANE(rho_r,nr_r,rin_out,rout_out,iflag,message)
 
   CALL AJAX_GLOBALS(iflag,message,Z000=zaxis)
 
-  r_flx(3) = 0.0_rspec
-
-  r_flx(2) = 0.0_rspec
+  IF(iflag > 0) THEN
+    message='AJAX_FIND_MIDPLANE/globals/'//TRIM(message)
+    RETURN
+  ENDIF
 
   DO ii=1,nr_r
 
+    !! r_flx(2) = 0.0 represents outboard midplane (LFS)
+    !! Already initialized as 0.0, no need to change.
     r_flx(1) = rho_r(ii)
+
     CALL AJAX_FLX2CYL(r_flx,r_cyl,iflag,message)
+
+    IF(iflag > 0) THEN
+      message='AJAX_FIND_MIDPLANE/outboard/'//TRIM(message)
+      RETURN
+    ENDIF
+
+    IF(ABS(r_cyl(3)-zaxis) > ztol) THEN
+      iflag=1
+      WRITE(message,'(a,es12.4,a,es12.4)') &
+        'AJAX_FIND_MIDPLANE/ERROR: outboard Z error at rho=', &
+        rho_r(ii),': Z-Zaxis=',r_cyl(3)-zaxis
+      RETURN
+    ENDIF
+
     rout_out(ii) = r_cyl(1)
 
-    IF(ABS(r_cyl(3) - zaxis) > ztol) THEN
-      CALL LOG_RUN_STEP('Finding LFS rho intersection with midplane','FAILED')
-      CALL LOG_ERROR('Z of midplane intersection not within tolerance.')
-      ERROR STOP 1
-    ENDIF
-  
-  ENDDO
+    !! r_flx(2) = pi represents inboard midplane (HFS)
+    r_flx(2) = z_pi
 
-  r_flx(2) = z_pi
-
-  DO ii=1,nr_r
-
-    r_flx(1) = rho_r(ii)
     CALL AJAX_FLX2CYL(r_flx,r_cyl,iflag,message)
-    rin_out(ii) = r_cyl(1)
 
-    IF(ABS(r_cyl(3) - zaxis) > ztol) THEN
-      CALL LOG_RUN_STEP('Finding HFS rho intersection with midplane','FAILED')
-      CALL LOG_ERROR('Z of midplane intersection not within tolerance.')
-      ERROR STOP 1
+    IF(iflag > 0) THEN
+      message='AJAX_FIND_MIDPLANE/outboard/'//TRIM(message)
+      RETURN
     ENDIF
+
+    IF(ABS(r_cyl(3)-zaxis) > ztol) THEN
+      iflag=1
+      WRITE(message,'(a,es12.4,a,es12.4)') &
+        'AJAX_FIND_MIDPLANE/ERROR: inboard Z error at rho=', &
+        rho_r(ii),': Z-Zaxis=',r_cyl(3)-zaxis
+      RETURN
+    ENDIF
+
+    rin_out(ii) = r_cyl(1)
   
   ENDDO
 
