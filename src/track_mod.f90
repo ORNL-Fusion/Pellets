@@ -1257,4 +1257,77 @@ g_car(:)=g_car(:)/d
 
 END SUBROUTINE TRACK_G
 
+SUBROUTINE TRACK_TANGENCY(r_cyl0, r_cyl1, &
+                          l_tan, r_flx_tan, r_cyl_tan, &
+                          found_tangent, iflag, message)
+
+  REAL(KIND=rspec), INTENT(IN) :: &
+    r_cyl0(3),        & !cylindrical coordinates at start of segment [m,rad,m]
+    r_cyl1(3)           !cylindrical coordinates at end of segment [m,rad,m]
+
+  REAL(KIND=rspec), INTENT(OUT) :: &
+    l_tan
+
+  REAL(KIND=rspec), INTENT(OUT) :: &
+    r_flx_tan(3),     & !flux coordinate of tangency point
+    r_cyl_tan(3)        !cylindrical coordinate of tangency point
+
+  LOGICAL, INTENT(OUT) :: &
+    found_tangent
+
+  CHARACTER(len=*), INTENT(OUT) :: &
+    message               !warning or error message [character]
+
+  INTEGER, INTENT(OUT) :: &
+    iflag                 !error and warning flag [-]
+                          !=-1 warning
+                          !=0 none
+                          !=1 error
+
+  REAL(KIND=rspec) :: &
+    l_seg,            &
+    l_low,            &
+    l_high,           &
+    drho_low,         &
+    drho_high,        & 
+    tau
+
+  REAL(KIND=rspec) :: &
+    r_car0(3),        &
+    r_car(3),         &
+    g_car(3),         &
+    r_flx(3),         &
+    r_cyl(3),         &
+    g_cyl(6)
+
+
+  iflag=0
+  message=''
+  l_tan=0.0_rspec
+  r_flx_tan(:)=0.0_rspec
+  r_cyl_tan(:)=0.0_rspec
+  l_seg=0.0_rspec
+  drho_low=0.0_rspec
+  drho_high=0.0_rspec
+  tau=0.0_rspec
+  r_car0(:)=0.0_rspec
+  r_car(:)=0.0_rspec
+  g_car(:)=0.0_rspec
+  r_flx(:)=0.0_rspec
+  r_cyl(:)=0.0_rspec
+  g_cyl(:)=0.0_rspec
+
+  CALL TRACK_G(r_cyl0,r_cyl1,l_seg,g_car)
+
+  l_low = 0.0_rspec
+  l_high = l_seg
+
+  CALL AJAX_CYL2CAR(r_cyl0,r_car0)
+  
+  CALL TRACK_D(l_low,r_car0,g_car,r_flx,r_car,r_cyl,drho_low,g_cyl,tau,iflag,message)
+  CALL TRACK_D(l_high,r_car0,g_car,r_flx,r_car,r_cyl,drho_high,g_cyl,tau,iflag,message)
+
+
+END SUBROUTINE TRACK_TANGENCY
+
 END MODULE TRACK_MOD
