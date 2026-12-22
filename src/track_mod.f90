@@ -1257,9 +1257,46 @@ g_car(:)=g_car(:)/d
 
 END SUBROUTINE TRACK_G
 
-SUBROUTINE TRACK_TANGENCY(r_cyl0, r_cyl1, &
+SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
+                          l_tan,r_cyl_tan,r_flx_tan,iseg_tan, &
+                          found_tangent,iflag,message)
+
+  INTEGER, INTENT(IN) :: &
+    n_path
+
+  REAL(KIND=rspec), INTENT(IN) :: &
+    s_path(n_path)
+  
+  REAL(KIND=rspec), INTENT(IN) :: &
+    r_cyl_path(3,n_path),     & !cylindrical coordinate of tangency point
+    r_flx_path(3,n_path)        !flux coordinate of tangency point
+
+  !Declaration of output variables
+  CHARACTER(len=*), INTENT(OUT) :: &
+    message                !warning or error message [character]
+  
+  INTEGER, INTENT(OUT) :: &
+    iflag,             &  !error and warning flag [-]
+                          !=-1 warning
+                          !=0 none
+                          !=1 error
+    iseg_tan
+  
+  REAL(KIND=rspec), INTENT(OUT) :: &
+    l_tan
+  
+  REAL(KIND=rspec), INTENT(OUT) :: &
+    r_cyl_tan(3),     & !cylindrical coordinate of tangency point
+    r_flx_tan(3)        !flux coordinate of tangency point
+
+  LOGICAL, INTENT(OUT) :: &
+    found_tangent
+
+END SUBROUTINE TRACK_TANGENCY
+
+SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0, r_cyl1, &
                           l_tan, r_flx_tan, r_cyl_tan, &
-                          found_tangent, iflag, message)
+                          found_segment, iflag, message)
 
   REAL(KIND=rspec), INTENT(IN) :: &
     r_cyl0(3),        & !cylindrical coordinates at start of segment [m,rad,m]
@@ -1272,9 +1309,6 @@ SUBROUTINE TRACK_TANGENCY(r_cyl0, r_cyl1, &
     r_flx_tan(3),     & !flux coordinate of tangency point
     r_cyl_tan(3)        !cylindrical coordinate of tangency point
 
-  LOGICAL, INTENT(OUT) :: &
-    found_tangent
-
   CHARACTER(len=*), INTENT(OUT) :: &
     message               !warning or error message [character]
 
@@ -1283,6 +1317,9 @@ SUBROUTINE TRACK_TANGENCY(r_cyl0, r_cyl1, &
                           !=-1 warning
                           !=0 none
                           !=1 error
+
+  LOGICAL, INTENT(OUT) :: &
+    found_segment
 
   REAL(KIND=rspec) :: &
     l_seg,            &
@@ -1328,6 +1365,6 @@ SUBROUTINE TRACK_TANGENCY(r_cyl0, r_cyl1, &
   CALL TRACK_D(l_high,r_car0,g_car,r_flx,r_car,r_cyl,drho_high,g_cyl,tau,iflag,message)
 
 
-END SUBROUTINE TRACK_TANGENCY
+END SUBROUTINE TRACK_TANGENCY_SEGMENT
 
 END MODULE TRACK_MOD
