@@ -5761,7 +5761,7 @@ ENDIF
 
 END SUBROUTINE AJAX_LOAD_LAMBDA
 
-SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,iflag,message)
+SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,rminor_r,iflag,message)
 
   INTEGER, INTENT(IN) :: &
     nr_r
@@ -5771,7 +5771,8 @@ SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,iflag,message)
 
   REAL(KIND=rspec), INTENT(OUT) :: &
     rin_out(nr_r),             &
-    rout_out(nr_r)
+    rout_out(nr_r),            &
+    rminor_r(nr_r)
 
   CHARACTER(len=*), INTENT(OUT) :: &
     message                !!warning or error message [character]
@@ -5809,9 +5810,9 @@ SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,iflag,message)
 
   DO ii=1,nr_r
 
-    !! r_flx(2) = 0.0 represents outboard midplane (LFS)
-    !! Already initialized as 0.0, no need to change.
     r_flx(1) = rho_r(ii)
+    !! r_flx(2) = 0.0 represents outboard midplane (LFS)
+    r_flx(2) = 0.0_rspec
 
     CALL AJAX_FLX2CYL(r_flx,r_cyl,iflag,message)
 
@@ -5836,7 +5837,7 @@ SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,iflag,message)
     CALL AJAX_FLX2CYL(r_flx,r_cyl,iflag,message)
 
     IF(iflag > 0) THEN
-      message='AJAX_FIND_MIDPLANE/outboard/'//TRIM(message)
+      message='AJAX_FIND_MIDPLANE/inboard/'//TRIM(message)
       RETURN
     ENDIF
 
@@ -5851,6 +5852,8 @@ SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,iflag,message)
     rin_out(ii) = r_cyl(1)
   
   ENDDO
+
+  rminor_r = 0.5 * (rout_out - rin_out)
 
 END SUBROUTINE AJAX_FIND_MIDPLANE
 
