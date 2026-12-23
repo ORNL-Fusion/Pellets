@@ -1,6 +1,6 @@
-MODULE DRIFTS_MOD
+MODULE DRIFT_MOD
 !!-------------------------------------------------------------------------------
-!! DRIFTS_MOD is an F90 module of routines that calculates the change in 
+!! DRIFT_MOD is an F90 module of routines that calculates the change in 
 !! pellet penetraion depth based on three drift scaling laws.	
 !!
 !! References:
@@ -18,13 +18,13 @@ IMPLICIT NONE
                      
 CONTAINS
 
-SUBROUTINE PARKS_DRIFT(W,r_p,ne_inf,Te_inf,R,B,M0, &
-                       T0,cA_inf,beta_inf,kap_c, &
-                       beta_ratio, &
-                       Sigma_0,c_0_bar,Psi_int,DelR)
+SUBROUTINE DRIFT_PARKS_SCALE(W,r_p,ne_inf,Te_inf,R,B,M0, &
+                             T0,cA_inf,beta_inf,kap_c, &
+                             beta_ratio, &
+                             Sigma_0,c_0_bar,Psi_int,DelR)
 
   !!------------------------------------------------------------------
-  !! PARKS_DRIFT calculates the change in pellet position Delta R
+  !! DRIFT_PARKS_SCALE calculates the change in pellet position Delta R
   !! based on an ad-hoc scaling law.
   !! See Parks et al. (2000)
   !!
@@ -230,9 +230,9 @@ SUBROUTINE PARKS_DRIFT(W,r_p,ne_inf,Te_inf,R,B,M0, &
               Sigma_0,Psi_int,DelR
   CLOSE (10)
 
-END SUBROUTINE PARKS_DRIFT
+END SUBROUTINE DRIFT_PARKS_SCALE
 
-SUBROUTINE BAYLOR_DRIFT(B,Te0,Teped,r_pel,qa, &
+SUBROUTINE DRIFT_BAYLOR_SCALE(B,Te0,Teped,r_pel,qa, &
                         DelR)
 
 REAL(KIND=RSPEC), intent(in) :: &
@@ -253,9 +253,9 @@ real(kind=rspec), intent(out) :: &
 
 DelR = B**(-0.15)*Te0**(-0.13)*Teped**(0.5)*r_pel**(0.76)*qa**(-0.15)
 
-END SUBROUTINE
+END SUBROUTINE DRIFT_BAYLOR_SCALE
 
-SUBROUTINE HPI2_DRIFT(v_p,r_p,ne0,Te0,alpha,Lambda,a0,r0, &
+SUBROUTINE DRIFT_HPI2_SCALE(v_p,r_p,ne0,Te0,alpha,Lambda,a0,r0, &
                       B0,kappa,Del_drift)
 
 real(kind=rspec), parameter :: &
@@ -331,12 +331,12 @@ Del_drift = C1*((v_p/100)**C2)*(r_p**C3)*(ne0**C4) &
             *((1.0 - Lambda)**C9)*(a0**C10)*(R0**C11)*(ABS(B0)**C12) &
             *(kappa**C13)
 
-END SUBROUTINE
+END SUBROUTINE DRIFT_HPI2_SCALE
 
-SUBROUTINE APPLY_DRIFTS(k_drift,ncplas,n,n_evt,rho_r,rho_rm,map_p,rcyl_p,rflx_p, &
-                        pden_r,src_p,drift,shifted_pro,message,iflag, &
-                        DVOL_R,RPEL_EVT_P,RPEL_R,RPEL_DRIFT_R, &
-                        RPEL_CYL_R,RPEL_CYL_DRIFT_R)
+SUBROUTINE DRIFT_REMAP_DEPOSITION(k_drift,ncplas,n,n_evt,rho_r,rho_rm,map_p,rcyl_p,rflx_p, &
+                                  pden_r,src_p,drift,shifted_pro,message,iflag, &
+                                  DVOL_R,RPEL_EVT_P,RPEL_R,RPEL_DRIFT_R, &
+                                  RPEL_CYL_R,RPEL_CYL_DRIFT_R)
 
 INTEGER, INTENT(IN) :: k_drift,ncplas,n,n_evt
 INTEGER, INTENT(IN) :: map_p(:)
@@ -372,7 +372,7 @@ IF(PRESENT(RPEL_CYL_DRIFT_R)) RPEL_CYL_DRIFT_R(:,:) = 0.0_RSPEC
 
 IF(.NOT.PRESENT(DVOL_R)) THEN
   iflag = 1
-  message = 'APPLY_DRIFTS: DVOL_R is required for conservative source remap'
+  message = 'DRIFT_REMAP_DEPOSITION: DVOL_R is required for conservative source remap'
   RETURN
 ENDIF
 
@@ -441,7 +441,7 @@ IF(depth_w > 0.0_RSPEC) THEN
   old_cyl(:) = old_cyl(:)/depth_w
 ELSE
   iflag = 1
-  message = 'APPLY_DRIFTS: zero coordinate weight at deposition depth'
+  message = 'DRIFT_REMAP_DEPOSITION: zero coordinate weight at deposition depth'
   RETURN
 ENDIF
 
@@ -452,7 +452,7 @@ old_flx(3) = old_cyl(2)
 
 CALL AJAX_CYL2FLX(old_cyl,old_flx,iflag,message)
 IF(iflag > 0) THEN
-  message = 'APPLY_DRIFTS(old depth)/'//message
+  message = 'DRIFT_REMAP_DEPOSITION(old depth)/'//message
   RETURN
 ENDIF
 
@@ -467,7 +467,7 @@ new_flx(3) = new_cyl(2)
 
 CALL AJAX_CYL2FLX(new_cyl,new_flx,iflag,message)
 IF(iflag > 0) THEN
-  message = 'APPLY_DRIFTS(new depth)/'//message
+  message = 'DRIFT_REMAP_DEPOSITION(new depth)/'//message
   RETURN
 ENDIF
 
@@ -555,14 +555,14 @@ DO l=1,n_evt
 
     CALL AJAX_CYL2FLX(cyl_evt,flx_evt,iflag,message)
     IF(iflag > 0) THEN
-      message = 'APPLY_DRIFTS(event coord)/'//message
+      message = 'DRIFT_REMAP_DEPOSITION(event coord)/'//message
       RETURN
     ENDIF
 
     flx_evt(1) = rho_new_map(iold)
     CALL AJAX_FLX2CYL(flx_evt,cyl_drift_evt,iflag,message)
     IF(iflag > 0) THEN
-      message = 'APPLY_DRIFTS(event drift coord)/'//message
+      message = 'DRIFT_REMAP_DEPOSITION(event drift coord)/'//message
       RETURN
     ENDIF
   ENDIF
@@ -588,7 +588,7 @@ DO i=1,n
     shifted_pro(i) = part_new(i)/DVOL_R(i)
   ELSEIF(ABS(part_new(i)) > TINY(1.0_RSPEC)) THEN
     iflag = 1
-    message = 'APPLY_DRIFTS: source mapped to a cell with nonpositive volume'
+    message = 'DRIFT_REMAP_DEPOSITION: source mapped to a cell with nonpositive volume'
     RETURN
   ENDIF
 
@@ -609,6 +609,6 @@ DO i=1,n
   ENDIF
 ENDDO
 
-END SUBROUTINE APPLY_DRIFTS
+END SUBROUTINE DRIFT_REMAP_DEPOSITION
 
-END MODULE DRIFTS_MOD
+END MODULE DRIFT_MOD
