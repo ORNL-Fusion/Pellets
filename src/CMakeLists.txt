@@ -15,7 +15,7 @@ set(pellet_sources
     track_mod.f90
     write_mod.f90
     x_mod.f90
-    drifts_mod.f90
+    drift_mod.f90
     eqdsk_mod.f90
     pellet_log_mod.f90
 )
