@@ -1258,7 +1258,7 @@ g_car(:)=g_car(:)/d
 END SUBROUTINE TRACK_G
 
 SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
-                          l_tan,r_cyl_tan,r_flx_tan,iseg_tan, &
+                          s_tan,r_cyl_tan,r_flx_tan,iseg_tan, &
                           found_tangent,iflag,message)
 
   INTEGER, INTENT(IN) :: &
@@ -1281,7 +1281,7 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
     iseg_tan
   
   REAL(KIND=rspec), INTENT(OUT) :: &
-    l_tan
+    s_tan
   
   REAL(KIND=rspec), INTENT(OUT) :: &
     r_cyl_tan(3),     & !cylindrical coordinate of tangency point
@@ -1291,7 +1291,7 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
     found_tangent
 
   INTEGER :: ii
-  REAL(KIND=rspec) :: l_seg
+  REAL(KIND=rspec) :: d_tan
   REAL(KIND=rspec) :: r_flx_seg(3),r_cyl_seg(3)
   REAL(KIND=rspec), PARAMETER :: rho_tol = 1.0e-6_rspec, rho_lcfs = 1.0_rspec
   LOGICAL :: found_segment
@@ -1299,7 +1299,7 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
   iflag=0
   message=''
   iseg_tan=0
-  l_tan=0.0_rspec
+  s_tan=0.0_rspec
   r_cyl_tan(:)=0.0_rspec
   r_flx_tan(:)=0.0_rspec
   found_tangent=.FALSE.
@@ -1312,12 +1312,12 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
     found_segment = .FALSE.
 
     CALL TRACK_TANGENCY_SEGMENT(r_cyl_path(:,ii),r_cyl_path(:,ii+1), &
-                                l_seg,r_flx_seg,r_cyl_seg, &
+                                d_tan,r_flx_seg,r_cyl_seg, &
                                 found_segment,iflag,message)
 
     IF(found_segment) THEN
 
-      l_tan = s_path(ii) + l_seg
+      s_tan = s_path(ii) + d_tan
       r_flx_tan(:) = r_flx_seg(:)
       r_cyl_tan(:) = r_cyl_seg(:)
       iseg_tan = ii
@@ -1331,7 +1331,7 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
 END SUBROUTINE TRACK_TANGENCY
 
 SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
-                          l_tan,r_flx_seg,r_cyl_seg,&
+                          d_tan,r_flx_seg,r_cyl_seg,&
                           found_segment,iflag,message)
 
   REAL(KIND=rspec), INTENT(IN) :: &
@@ -1339,7 +1339,7 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
     r_cyl1(3)           !cylindrical coordinates at end of segment [m,rad,m]
 
   REAL(KIND=rspec), INTENT(OUT) :: &
-    l_tan
+    d_tan
 
   REAL(KIND=rspec), INTENT(OUT) :: &
     r_flx_seg(3),     & !flux coordinate of tangency point
@@ -1361,53 +1361,53 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
   INTEGER, PARAMETER :: max_iter = 60
 
   REAL(KIND=rspec) :: &
-    l_lo,l_hi,l_mid,l_length,drho_lo,drho_hi,drho_mid,tau
+    d_lo,d_hi,d_mid,d_seg,drho_lo,drho_hi,drho_mid,tau
 
   REAL(KIND=rspec) :: &
     r_car0(3),r_car(3),g_car(3),r_flx(3),r_cyl(3),g_cyl(6)    
     
-  REAL(KIND=rspec), PARAMETER :: l_tol = 1.0e-5_rspec
+  REAL(KIND=rspec), PARAMETER :: d_tol = 1.0e-5_rspec
 
   iflag=0
   message=''
   found_segment=.FALSE.
 
-  l_tan=0.0_rspec
+  d_tan=0.0_rspec
   r_flx_seg(:)=0.0_rspec
   r_cyl_seg(:)=0.0_rspec
 
   r_flx(:)=0.0_rspec
   
-  CALL TRACK_G(r_cyl0,r_cyl1,l_length,g_car)
+  CALL TRACK_G(r_cyl0,r_cyl1,d_seg,g_car)
 
-  l_lo = 0.0_rspec
-  l_hi = l_length
+  d_lo = 0.0_rspec
+  d_hi = d_seg
 
   CALL AJAX_CYL2CAR(r_cyl0,r_car0)
   
-  CALL TRACK_D(l_lo,r_car0,g_car,r_flx,r_car,r_cyl,drho_lo,g_cyl,tau,iflag,message)
-  CALL TRACK_D(l_hi,r_car0,g_car,r_flx,r_car,r_cyl,drho_hi,g_cyl,tau,iflag,message)
+  CALL TRACK_D(d_lo,r_car0,g_car,r_flx,r_car,r_cyl,drho_lo,g_cyl,tau,iflag,message)
+  CALL TRACK_D(d_hi,r_car0,g_car,r_flx,r_car,r_cyl,drho_hi,g_cyl,tau,iflag,message)
 
   IF(drho_lo <= 0.0_rspec .AND. drho_hi >= 0.0_rspec) THEN
 
     DO iter=1,max_iter
 
-      l_mid = 0.5_rspec*(l_lo+l_hi)
+      d_mid = 0.5_rspec*(d_lo+d_hi)
 
-      CALL TRACK_D(l_mid,r_car0,g_car, &
+      CALL TRACK_D(d_mid,r_car0,g_car, &
                   r_flx,r_car,r_cyl,drho_mid, &
                   g_cyl,tau,iflag,message)
 
       IF(drho_lo*drho_mid <= 0.0_rspec) THEN
-        l_hi    = l_mid
+        d_hi    = d_mid
         drho_hi = drho_mid
       ELSE
-        l_lo    = l_mid
+        d_lo    = d_mid
         drho_lo = drho_mid
       ENDIF
 
-      IF(l_hi-l_lo <= l_tol) THEN
-        l_tan = l_mid
+      IF(d_hi-d_lo <= d_tol) THEN
+        d_tan = d_mid
         r_flx_seg(:) = r_flx(:)
         r_cyl_seg(:) = r_cyl(:)
         found_segment = .TRUE.
