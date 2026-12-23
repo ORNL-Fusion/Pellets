@@ -16,7 +16,7 @@ USE SPEC_KIND_MOD
 USE PRL_MOD
 USE AJAX_MOD
 USE DRIFT_MOD
-USE PELLET_LOG_MOD
+USE LOG_MOD
 IMPLICIT NONE
 
 !!-------------------------------------------------------------------------------

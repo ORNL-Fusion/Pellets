@@ -15,8 +15,8 @@ USE PELLET_MOD
 USE TRACK_MOD
 USE WRITE_MOD
 USE EQDSK_MOD
-use DRIFT_MOD
-USE PELLET_LOG_MOD
+USE DRIFT_MOD
+USE LOG_MOD
 IMPLICIT NONE
 
 !-------------------------------------------------------------------------------

@@ -11,9 +11,12 @@ Pellets/
 |--- CMakePresets.json
 |--- CMakeUserPresets.json.example
 |--- documentation/
+|--- examples/
+|    |--- analytic/
 |--- src/
 |    |--- CMakeLists.txt
 |    |___ *.f90
+|--- tests/
 ```
 
 ## DEPENDENCIES
