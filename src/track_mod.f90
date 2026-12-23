@@ -1260,27 +1260,25 @@ END SUBROUTINE TRACK_G
 SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
                           s_tan,r_cyl_tan,r_flx_tan,iseg_tan, &
                           l_found_tangent,iflag,message)
-  
-  !! ### Brief Description
-  !!
-  !! Find distance to a trajectory's flux surface tangent location,
-  !! \( d\rho/ds = 0 \).
+  !! Find distance to a trajectory's flux surface first detected tangent
+  !! location, \(d\rho/ds = 0\).
   !!
   !! ### Overview
   !!
   !! The input arrays `s_path`, `r_cyl_path`, and `r_flx_path` contain 
-  !! consecutive points calculating using [[TRACK]].                            
+  !! consecutive points calculated using [[TRACK]].
   !!
   !! Each consecutive pair of points (e.g., `ii`, `ii+1`) define a straight line
-  !! segment along the path. If either of these points lies outside the last
-  !! closed flux surface (LCFS), defined in this subroutine as \( \rho > 1 \) within tolerance 
-  !! `rho_tol` are skipped. Otherwise, the segments are passed to [[TRACK_TANGENCY_SEGMENT]].
+  !! segment along the path. Segments with either points that meet the condition
+  !! \(\rho > \rho_{\mathrm{lcfs}}+\rho_{\mathrm{tol}}\) are skipped. Otherwise, 
+  !! the segments are passed to [[TRACK_TANGENCY_SEGMENT]].
   !!
   !! ### Results         
   !! 
   !! If a tangency is found, `s_tan` gives the cumulative distance from the launch 
   !! point to the tangency location, and `r_cyl_tan` and `r_flx_tan` contain its
-  !! cylindrical and flux coordinates. `iseg_tan` is the index of the segment, and                                                                                                                                           
+  !! cylindrical and flux coordinates. `iseg_tan` is the index of the segment, and 
+  !! `l_found_tangent` is `.TRUE.`.
   !!  
   !! If no tangency is found, `s_tan`, `r_cyl_tan`, and `r_flx_tan` are all 
   !! returned as zero, and `l_found_tangent` is `.FALSE.`  
@@ -1289,48 +1287,79 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
   !!
   !!  - `s_path` is monotonically increasing.
   !!  - All input arrays describe the same ordered set of `n_path` points.
-  !!  - The LCFS is represented by \( \rho = 1 \).
+  !!  - The LCFS is represented by \(\rho = 1\).
   !!  - For paths with multiple tangency points, only the first is returned.
   !!
   !! ### Error Handling
   !!
-  !! `iflag` and `message` report ...                                                                                                                                                                                                                             
+  !! Fewer than two path points or an error from a segment evaluation
+  !! stops the search. If the search finishes without a tangency, `iflag = -1`
+  !! and a warning message is returned.
 
+  !-------------------------------------------------------------------------------
+  
+  ! Declaration of input variables
+  !--------------------------------
   INTEGER, INTENT(IN) :: &
-    n_path
+    n_path            
+      !! Number of trajectory points [-]
 
   REAL(KIND=rspec), INTENT(IN) :: &
-    s_path(n_path),         &
-    r_flx_path(3,n_path),   &!cylindrical coordinate of tangency point
-    r_cyl_path(3,n_path)     !cylindrical coordinate of tangency point
+    s_path(n_path),         & 
+      !! Cumulative distance \(s\) from the injection point [m]
+    r_cyl_path(3,n_path),   & 
+      !! Path trajectory in cylindrical coordinates 
+      !! \((R,\phi,Z)\) [m,rad,m]
+    r_flx_path(3,n_path)      
+      !! Path trajectory in flux coordinates 
+      !! \((\rho,\theta,\zeta)\) [-,rad,rad]
 
-  !Declaration of output variables
+
+  ! Declaration of output variables
+  !--------------------------------
   CHARACTER(len=*), INTENT(OUT) :: &
-    message                !warning or error message [character]
+    message                
+      !! Warning or error message [character], blank on
+      !! success.
   
   INTEGER, INTENT(OUT) :: &
-    iflag,             &  !error and warning flag [-]
-                          !=-1 warning
-                          !=0 none
-                          !=1 error
-    iseg_tan
+    iflag,             &  
+      !! Completion status flag: `-1` for warning, `0` for success,
+      !! `1` for an error.
+    iseg_tan              
+      !! Index of the segment containing tangent location [-]
   
   REAL(KIND=rspec), INTENT(OUT) :: &
-    s_tan
+    s_tan                 
+      !! Cumulative distance \(s_{\mathrm{tan}}\) from the launch
+      !! point to the tangency [m]. 
+      !! Zero if no tangency is found.
   
   REAL(KIND=rspec), INTENT(OUT) :: &
-    r_cyl_tan(3),     & !cylindrical coordinate of tangency point
-    r_flx_tan(3)        !flux coordinate of tangency point
+    r_cyl_tan(3),     & 
+      !! Cylindrical coordinate of tangency point 
+      !! \((R,\phi,Z)\) [m,rad,m]
+    r_flx_tan(3)        
+      !! Flux coordinate of tangency point
+      !! \((\rho,\theta,\zeta)\) [-,rad,rad]
 
   LOGICAL, INTENT(OUT) :: &
-    l_found_tangent
+    l_found_tangent     
+      !! `.TRUE.` when a tangency is found, otherwise `.FALSE.`.
 
+  
+  ! Declaration of local variables
+  !--------------------------------
   INTEGER :: ii
   REAL(KIND=rspec) :: d_tan
   REAL(KIND=rspec) :: r_flx_seg(3),r_cyl_seg(3)
   REAL(KIND=rspec), PARAMETER :: rho_tol = 1.0e-6_rspec, rho_lcfs = 1.0_rspec
-  LOGICAL :: found_segment
+  LOGICAL :: l_found_segment
 
+  !------------------------------------------------------------------------------- 
+
+  ! Initialization
+  !--------------------------------
   iflag=0
   message=''
   iseg_tan=0
@@ -1339,18 +1368,37 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
   r_flx_tan(:)=0.0_rspec
   l_found_tangent=.FALSE.
 
-  DO ii=1,n_path-1
+  !-------------------------------------------------------------------------------
 
+  ! Error if the path/segment doesn't have at least two points
+  IF(n_path < 2) THEN
+    iflag = 1
+    message = 'TRACK_TANGENCY/ERROR:fewer than two points on path'
+    RETURN
+  ENDIF
+
+  ! Check for tangency in each segment of the trajectory path
+  DO ii=1,n_path-1  ! Over path points
+
+    ! Go to next point in the path if either of the current points 
+    ! bounding the segment are outside the LCFS
     IF(r_flx_path(1,ii)   > rho_lcfs+rho_tol .OR. &
        r_flx_path(1,ii+1) > rho_lcfs+rho_tol) CYCLE
 
-    found_segment = .FALSE.
+    l_found_segment = .FALSE.
 
+    ! Check the current segment for a tangency
     CALL TRACK_TANGENCY_SEGMENT(r_cyl_path(:,ii),r_cyl_path(:,ii+1), &
                                 d_tan,r_flx_seg,r_cyl_seg, &
-                                found_segment,iflag,message)
+                                l_found_segment,iflag,message)
+    
+    ! Exit subroutine if TRACK_TANGENCY_SEGMENT returns
+    ! an error. 
+    IF(iflag > 0) RETURN
 
-    IF(found_segment) THEN
+    ! If a tangency was found in the segment, set results and 
+    ! exit subroutine.
+    IF(l_found_segment) THEN
 
       s_tan = s_path(ii) + d_tan
       r_flx_tan(:) = r_flx_seg(:)
@@ -1361,47 +1409,49 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
 
     ENDIF
 
-  ENDDO
+  ENDDO ! Over path points
+
+  ! Warning if no tangency was found in any of the path segments
+  iflag = -1
+  message = 'TRACK_TANGENCY/WARNING:no tangency found'
 
 END SUBROUTINE TRACK_TANGENCY
 
 SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
                           d_tan,r_flx_seg,r_cyl_seg,&
                           l_found_segment,iflag,message)
-  !! ### Brief Description
-  !!
-  !! Locate the first flux surface tangent with the pellet path.
+  !! Checks a single path segment for a local minimum in \(\rho\).
   !!
   !! ### Overview
   !!
-  !! The input arrays `r_cyl0` and `r_cyl1` are the cylidrical start and 
-  !! end points that define a segment. [[TRACK_G]] converts these into 
-  !! Cartesian segment coordinates and a unit direction. [[TRACK_D]] then
-  !! evaluates the flux coordinate \( \rho \) and its derivative along that
-  !! direction, \( d\rho/ds \).                                                                                                                                
+  !! The input arrays `r_cyl0` and `r_cyl1` are the cylindrical start and 
+  !! end points that define a segment. [[TRACK_G]] returns the segment length 
+  !! and Cartesian unit direction. [[TRACK_D]] then evaluates the flux 
+  !! coordinate \( \rho \) and its derivative along that direction, 
+  !! \( d\rho/ds \).
   !!
   !! A tangency occurs when
-  !!                            
+  !!
   !! \[
-  !! \frac{d\rho}{ds} = 0.                      
+  !! \frac{d\rho}{ds} = 0.
   !! \]
-  !! 
-  !! A segment containing a negative-to-positive crossing is bracketed by
-  !! `drho_lo <= 0` and `drho_hi >= 0`. The bracket is reduced via bisection ,                          
-  !! until
-  !! 
-  !! \[ 
+  !!
+  !! The first segment containing a negative-to-positive crossing is bracketed by
+  !! `drho_lo <= 0` and `drho_hi >= 0`. The bracket (or search interval) is
+  !! reduced via bisection, until
+  !!
+  !! \[
   !! d_{\mathrm{hi}}-d_{\mathrm{lo}}
   !!     \leq d_{\mathrm{tol}}.
   !! \]
-  !! where `d_tol` is set as \(10^{-5}\) [m].                                                                                                                                                                                                                                                                                            
-  !!
+  !! where `d_tol` is set as \(10^{-5}\) [m]. The subroutine returns once the 
+  !! first tangency is identified, i.e., the local minimum of \(\rho\).
   !! ### Results
   !!
   !! If the segment contains a tangency, `d_tan` gives the distance from the 
-  !! segment start point `r_cyl0` to the tangent [m], with `r_cyl_seg` and 
+  !! segment start point `r_cyl0` to the tangent [m], and `r_cyl_seg` and 
   !! `r_flx_seg` contain its cylindrical and flux coordinates. `l_found_segment`
-  !! is returned as `.TRUE.`.                                                                            
+  !! is returned as `.TRUE.`.
   !! 
   !! If the segment doesn't contain a tangency, `d_tan`, `r_cyl_seg`, and `r_flx_seg` 
   !! are all returned as zero, and `l_found_segment = .FALSE.`.
@@ -1411,46 +1461,70 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
   !! - The start and end points define a straight Cartesian segment with non-zero length.
   !! - The flux-coordinate transformation is valid throughout the segment.
   !! - \( d\rho/ds \) is sufficiently continuous for bisection.
-  !! - At most one relevant negative-to-positive crossing occurs in the segment.                                                                                                                                                                                                          
-  !!                          
+  !! - At most one relevant negative-to-positive crossing occurs in the segment.
+  !!
   !! ### Error Handling
   !!
-  !! `iflag` and `message` report ...                                                                               
-
+  !! An error from [[TRACK_D]] stops the search and exits. An error will also be
+  !! thrown if reducing the bracket within `max_iter` iterations fails. 
+  !! A segment with no negative-to-positive \(d\rho/ds\) is a normal result 
+  !! and will return with `l_found_segment = .FALSE.`.
+  !-------------------------------------------------------------------------------
+  
+  ! Declaration of input variables
+  !--------------------------------
   REAL(KIND=rspec), INTENT(IN) :: &
-    r_cyl0(3),        & !cylindrical coordinates at start of segment [m,rad,m]
-    r_cyl1(3)           !cylindrical coordinates at end of segment [m,rad,m]
+    r_cyl0(3),        & 
+      !! Cylindrical coordinates at start of segment 
+      !! \((R,\phi,Z)\) [m,rad,m]
+    r_cyl1(3)           
+      !! Cylindrical coordinates at end of segment 
+      !! \((R,\phi,Z)\) [m,rad,m]
 
+
+  ! Declaration of output variables
+  !--------------------------------
   REAL(KIND=rspec), INTENT(OUT) :: &
     d_tan
+      !! Distance from segment start to tangency [m]
 
   REAL(KIND=rspec), INTENT(OUT) :: &
-    r_flx_seg(3),     & !flux coordinate of tangency point
-    r_cyl_seg(3)        !cylindrical coordinate of tangency point
+    r_flx_seg(3),     & 
+      !! Flux coordinate of tangency point
+      !! \((\rho,\theta,\zeta)\) [-,rad,rad]
+    r_cyl_seg(3)        
+      !! Cylindrical coordinate of tangency point
+      !! \((R,\phi,Z)\) [m,rad,m]
 
   CHARACTER(len=*), INTENT(OUT) :: &
-    message               !warning or error message [character]
+    message               
+      !! Warning or error message [character], blank on success
 
   INTEGER, INTENT(OUT) :: &
-    iflag                 !error and warning flag [-]
-                          !=-1 warning
-                          !=0 none
-                          !=1 error
+    iflag
+      !! Completion status flag: `-1` for warning, `0` for success,
+      !! `1` for an error.
 
   LOGICAL, INTENT(OUT) :: &
     l_found_segment
+      !! `.TRUE.` when a segment containing a tangency is found, 
+      !! otherwise `.FALSE.`.
 
+
+  ! Declaration of local variables
+  !--------------------------------
   INTEGER :: iter
   INTEGER, PARAMETER :: max_iter = 60
-
   REAL(KIND=rspec) :: &
     d_lo,d_hi,d_mid,d_seg,drho_lo,drho_hi,drho_mid,tau
-
   REAL(KIND=rspec) :: &
     r_car0(3),r_car(3),g_car(3),r_flx(3),r_cyl(3),g_cyl(6)    
-    
   REAL(KIND=rspec), PARAMETER :: d_tol = 1.0e-5_rspec
 
+  !------------------------------------------------------------------------------- 
+
+  ! Initialization
+  !--------------------------------
   iflag=0
   message=''
   l_found_segment=.FALSE.
@@ -1458,38 +1532,74 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
   d_tan=0.0_rspec
   r_flx_seg(:)=0.0_rspec
   r_cyl_seg(:)=0.0_rspec
-
   r_flx(:)=0.0_rspec
+
+  !-------------------------------------------------------------------------------
   
+  ! Get length of the segment and its unit vector
   CALL TRACK_G(r_cyl0,r_cyl1,d_seg,g_car)
 
+  ! Set low and high segment lengths
   d_lo = 0.0_rspec
   d_hi = d_seg
 
+  ! Convert from cylindrical to Cartesian coordinates
   CALL AJAX_CYL2CAR(r_cyl0,r_car0)
-  
+
+  ! Get the cylindrical, Cartesian, and flux coordinates of the line segment,
+  ! drho/ds at position d_lo along the segment, and the R,Z derivatives
   CALL TRACK_D(d_lo,r_car0,g_car,r_flx,r_car,r_cyl,drho_lo,g_cyl,tau,iflag,message)
+
+  ! Check for errors from TRACK_D
+  IF(iflag > 0) THEN
+    message = 'TRACK_TANGENCY_SEGMENT(1):'//TRIM(message)
+    RETURN
+  ENDIF
+
+  ! Get the cylindrical, Cartesian, and flux coordinates of the line segment,
+  ! drho/ds at position d_hi along the segment, and the R,Z derivatives
   CALL TRACK_D(d_hi,r_car0,g_car,r_flx,r_car,r_cyl,drho_hi,g_cyl,tau,iflag,message)
 
+  ! Check for errors from TRACK_D
+  IF(iflag > 0) THEN
+    message = 'TRACK_TANGENCY_SEGMENT(2):'//TRIM(message)
+    RETURN
+  ENDIF
+
+  ! Check for negative-to-positive crossing of the derivative
   IF(drho_lo <= 0.0_rspec .AND. drho_hi >= 0.0_rspec) THEN
 
-    DO iter=1,max_iter
+    DO iter=1,max_iter ! Over max iterations
 
+      ! Set new distance from segment start point as halfway between
+      ! the low and high distances
       d_mid = 0.5_rspec*(d_lo+d_hi)
 
+      ! Get the set of three coords of line segment, drho/ds at d_mid, R,Z derivs.
       CALL TRACK_D(d_mid,r_car0,g_car, &
                   r_flx,r_car,r_cyl,drho_mid, &
                   g_cyl,tau,iflag,message)
 
+      ! Check for errors from TRACK_D
+      IF(iflag > 0) THEN
+        message = 'TRACK_TANGENCY_SEGMENT(3):'//TRIM(message)
+        RETURN
+      ENDIF
+
+      ! Check for crossing between low/mid and mid/high segment distances
       IF(drho_lo*drho_mid <= 0.0_rspec) THEN
+        ! Crossing between low and mid -> set new high point as mid point
         d_hi    = d_mid
         drho_hi = drho_mid
       ELSE
+        ! Crossing between mid and high -> set new low point as mid point
         d_lo    = d_mid
         drho_lo = drho_mid
       ENDIF
 
+      ! Check if the distance to drho/ds = 0 within tolerance
       IF(d_hi-d_lo <= d_tol) THEN
+        ! Within tolerance, set tangency segment distance as the mid point
         d_tan = d_mid
         r_flx_seg(:) = r_flx(:)
         r_cyl_seg(:) = r_cyl(:)
@@ -1497,7 +1607,13 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
         EXIT
       ENDIF
 
-    ENDDO
+      ! Error if the d_hi-d_lo <= d_tol condition is never met
+      IF(iter==max_iter) THEN
+        iflag = 1
+        message = 'TRACK_TANGENCY_SEGMENT/ERROR:failed to converge'
+      ENDIF
+
+    ENDDO ! Over max iterations
 
   ENDIF
 
