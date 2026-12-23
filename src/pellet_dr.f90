@@ -15,7 +15,7 @@ USE PELLET_MOD
 USE TRACK_MOD
 USE WRITE_MOD
 USE EQDSK_MOD
-use DRIFTS_MOD
+use DRIFT_MOD
 USE PELLET_LOG_MOD
 IMPLICIT NONE
 
@@ -1012,15 +1012,15 @@ Del_drift = 0.0_rspec
 SELECT CASE (k_drift)
 CASE(0)
 CASE(2)
-  CALL BAYLOR_DRIFT(bt0,te_r(1)*1.0e3,pedte*1.0e3,r_pel*1.0e1,q1, &
+  CALL DRIFT_BAYLOR_SCALE(bt0,te_r(1)*1.0e3,pedte*1.0e3,r_pel*1.0e1,q1, &
                       Del_drift)
 CASE(3)
-  CALL HPI2_DRIFT(v_pel,r_pel*1.0e3,den_r(1)*1.0e-19,te_r(1),ALPHA,LAM, &
+  CALL DRIFT_HPI2_SCALE(v_pel,r_pel*1.0e3,den_r(1)*1.0e-19,te_r(1),ALPHA,LAM, &
                   a0,r0,bt0,KAPPA,Del_drift)
 END SELECT
 
 IF(K_DRIFT .NE. 0) THEN
-  CALL APPLY_DRIFTS(k_drift,ncplas,n,(n_p - 1),rho_r,rho_rm,izone_p,rcyl_p,rflx_p, &
+  CALL DRIFT_REMAP_DEPOSITION(k_drift,ncplas,n,(n_p - 1),rho_r,rho_rm,izone_p,rcyl_p,rflx_p, &
                         pden_r,src_p,Del_drift,shifted_pro,message,iflag, &
                         DVOL_R=dvol_r,RPEL_EVT_P=rpel_evt_p,RPEL_R=rpel_r, &
                         RPEL_DRIFT_R=rpel_drift_r,RPEL_CYL_R=rpel_cyl_r, &
@@ -1245,7 +1245,7 @@ ENDIF
 !-------------------------------------------------------------------------------
 !Normalize pellet deposition outputs
 !-------------------------------------------------------------------------------
-!shifted_pro is the drifted density perturbation returned by APPLY_DRIFTS.
+!shifted_pro is the drifted density perturbation returned by DRIFT_REMAP_DEPOSITION.
 !dS_r and dS_r_drift are derived here so both density and conserved-particle
 !forms are always written with one unambiguous meaning.
 dS_r(:)=0.0_rspec
