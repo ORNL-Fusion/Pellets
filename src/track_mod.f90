@@ -1296,10 +1296,8 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
   !! stops the search. If the search finishes without a tangency, `iflag = -1`
   !! and a warning message is returned.
 
-  !-------------------------------------------------------------------------------
-  
-  ! Declaration of input variables
-  !--------------------------------
+
+  ! ----- Declaration of input variables --------------------------------------
   INTEGER, INTENT(IN) :: &
     n_path            
       !! Number of trajectory points [-]
@@ -1315,8 +1313,7 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
       !! \((\rho,\theta,\zeta)\) [-,rad,rad]
 
 
-  ! Declaration of output variables
-  !--------------------------------
+  ! ----- Declaration of output variables -------------------------------------
   CHARACTER(len=*), INTENT(OUT) :: &
     message                
       !! Warning or error message [character], blank on
@@ -1348,18 +1345,14 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
       !! `.TRUE.` when a tangency is found, otherwise `.FALSE.`.
 
   
-  ! Declaration of local variables
-  !--------------------------------
+  ! ----- Declaration of local variables --------------------------------------
   INTEGER :: ii
   REAL(KIND=rspec) :: d_tan
   REAL(KIND=rspec) :: r_flx_seg(3),r_cyl_seg(3)
   REAL(KIND=rspec), PARAMETER :: rho_tol = 1.0e-6_rspec, rho_lcfs = 1.0_rspec
   LOGICAL :: l_found_segment
 
-  !------------------------------------------------------------------------------- 
-
-  ! Initialization
-  !--------------------------------
+  ! ----- Initialisation ------------------------------------------------------
   iflag=0
   message=''
   iseg_tan=0
@@ -1368,8 +1361,7 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
   r_flx_tan(:)=0.0_rspec
   l_found_tangent=.FALSE.
 
-  !-------------------------------------------------------------------------------
-
+  ! ---------------------------------------------------------------------------
   ! Error if the path/segment doesn't have at least two points
   IF(n_path < 2) THEN
     iflag = 1
@@ -1414,6 +1406,7 @@ SUBROUTINE TRACK_TANGENCY(n_path,s_path,r_cyl_path,r_flx_path, &
   ! Warning if no tangency was found in any of the path segments
   iflag = -1
   message = 'TRACK_TANGENCY/WARNING:no tangency found'
+  ! ---------------------------------------------------------------------------
 
 END SUBROUTINE TRACK_TANGENCY
 
@@ -1469,10 +1462,9 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
   !! thrown if reducing the bracket within `max_iter` iterations fails. 
   !! A segment with no negative-to-positive \(d\rho/ds\) is a normal result 
   !! and will return with `l_found_segment = .FALSE.`.
-  !-------------------------------------------------------------------------------
+
   
-  ! Declaration of input variables
-  !--------------------------------
+  ! ----- Declaration of input variables --------------------------------------
   REAL(KIND=rspec), INTENT(IN) :: &
     r_cyl0(3),        & 
       !! Cylindrical coordinates at start of segment 
@@ -1482,8 +1474,7 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
       !! \((R,\phi,Z)\) [m,rad,m]
 
 
-  ! Declaration of output variables
-  !--------------------------------
+  ! ----- Declaration of output variables -------------------------------------
   REAL(KIND=rspec), INTENT(OUT) :: &
     d_tan
       !! Distance from segment start to tangency [m]
@@ -1511,8 +1502,7 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
       !! otherwise `.FALSE.`.
 
 
-  ! Declaration of local variables
-  !--------------------------------
+  ! ----- Declaration of local variables --------------------------------------
   INTEGER :: iter
   INTEGER, PARAMETER :: max_iter = 60
   REAL(KIND=rspec) :: &
@@ -1521,10 +1511,7 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
     r_car0(3),r_car(3),g_car(3),r_flx(3),r_cyl(3),g_cyl(6)    
   REAL(KIND=rspec), PARAMETER :: d_tol = 1.0e-5_rspec
 
-  !------------------------------------------------------------------------------- 
-
-  ! Initialization
-  !--------------------------------
+  ! ----- Initialisation ------------------------------------------------------
   iflag=0
   message=''
   l_found_segment=.FALSE.
@@ -1534,8 +1521,7 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
   r_cyl_seg(:)=0.0_rspec
   r_flx(:)=0.0_rspec
 
-  !-------------------------------------------------------------------------------
-  
+  ! ---------------------------------------------------------------------------
   ! Get length of the segment and its unit vector
   CALL TRACK_G(r_cyl0,r_cyl1,d_seg,g_car)
 
@@ -1616,6 +1602,7 @@ SUBROUTINE TRACK_TANGENCY_SEGMENT(r_cyl0,r_cyl1, &
     ENDDO ! Over max iterations
 
   ENDIF
+  ! ---------------------------------------------------------------------------
 
 END SUBROUTINE TRACK_TANGENCY_SEGMENT
 
