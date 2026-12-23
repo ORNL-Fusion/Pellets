@@ -1,4 +1,4 @@
-MODULE PELLET_LOG_MOD
+MODULE LOG_MOD
 !! Print relevant PELLET run information to screen.
 !!
 !! ## Overview
@@ -521,4 +521,4 @@ CONTAINS
   END FUNCTION ON_OFF
 
 
-END MODULE PELLET_LOG_MOD
+END MODULE LOG_MOD
