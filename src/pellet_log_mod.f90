@@ -57,8 +57,8 @@ CONTAINS
     WRITE(OUTPUT_UNIT,'(a)') &
       '|                                                                                |'
 
-    CALL WRITE_HEADER_LINE("ORNL's pellet ablation and deposition code")
-    CALL WRITE_HEADER_LINE(' ')
+    CALL LOG_HEADER_LINE("ORNL's pellet ablation and deposition code")
+    CALL LOG_HEADER_LINE(' ')
 
     id_line = 'Namelist: '//TRIM(cn_tmp)// &
               '    Run ID: '//TRIM(cn_runid)// &
@@ -66,11 +66,11 @@ CONTAINS
               
 
     IF(LEN_TRIM(id_line) <= 78) THEN
-      CALL WRITE_HEADER_LINE(TRIM(id_line))
+      CALL LOG_HEADER_LINE(TRIM(id_line))
     ELSE
-      CALL WRITE_HEADER_LINE('Namelist: '//TRIM(cn_tmp))
-      CALL WRITE_HEADER_LINE('Run ID: '//TRIM(cn_runid))
-      CALL WRITE_HEADER_LINE('Device: '//TRIM(cn_device))
+      CALL LOG_HEADER_LINE('Namelist: '//TRIM(cn_tmp))
+      CALL LOG_HEADER_LINE('Run ID: '//TRIM(cn_runid))
+      CALL LOG_HEADER_LINE('Device: '//TRIM(cn_device))
     ENDIF
 
     WRITE(OUTPUT_UNIT,'(a)') REPEAT('=',80)
@@ -78,7 +78,7 @@ CONTAINS
 
   END SUBROUTINE LOG_HEADER
 
-  SUBROUTINE WRITE_HEADER_LINE(text)
+  SUBROUTINE LOG_HEADER_LINE(text)
 
     CHARACTER(len=*), INTENT(IN) :: text
 
@@ -100,7 +100,7 @@ CONTAINS
 
     WRITE(OUTPUT_UNIT,'(a)') '|'//line//'|'
 
-  END SUBROUTINE WRITE_HEADER_LINE
+  END SUBROUTINE LOG_HEADER_LINE
 
   SUBROUTINE LOG_SECTION(title)
     !! Output section title
