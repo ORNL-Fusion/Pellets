@@ -5761,7 +5761,7 @@ ENDIF
 
 END SUBROUTINE AJAX_LOAD_LAMBDA
 
-SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,rminor_r,iflag,message)
+SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rminor_r,iflag,message,RIN_OUT,ROUT_OUT)
 
   INTEGER, INTENT(IN) :: &
     nr_r
@@ -5770,8 +5770,6 @@ SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,rminor_r,iflag,message
     rho_r(nr_r)
 
   REAL(KIND=rspec), INTENT(OUT) :: &
-    rin_out(nr_r),             &
-    rout_out(nr_r),            &
     rminor_r(nr_r)
 
   CHARACTER(len=*), INTENT(OUT) :: &
@@ -5783,11 +5781,17 @@ SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,rminor_r,iflag,message
                           !!=0 none
                           !!=1 error
 
+  REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
+    RIN_OUT(nr_r),             &
+    ROUT_OUT(nr_r)            
+
   REAL(KIND=rspec), PARAMETER :: &
     ztol = 1.0e-6_rspec
   
   REAL(KIND=rspec) :: &
-    zaxis
+    zaxis,            &
+    rin(nr_r),        &
+    rout(nr_r)
 
   REAL(KIND=rspec) :: &
     r_flx(3),       &
@@ -5829,7 +5833,7 @@ SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,rminor_r,iflag,message
       RETURN
     ENDIF
 
-    rout_out(ii) = r_cyl(1)
+    rout(ii) = r_cyl(1)
 
     !! r_flx(2) = pi represents inboard midplane (HFS)
     r_flx(2) = z_pi
@@ -5849,11 +5853,13 @@ SUBROUTINE AJAX_FIND_MIDPLANE(nr_r,rho_r,rin_out,rout_out,rminor_r,iflag,message
       RETURN
     ENDIF
 
-    rin_out(ii) = r_cyl(1)
+    rin(ii) = r_cyl(1)
   
   ENDDO
 
-  rminor_r = 0.5 * (rout_out - rin_out)
+  IF(PRESENT(RIN_OUT)) RIN_OUT = rin
+  IF(PRESENT(ROUT_OUT)) ROUT_OUT = rout
+  rminor_r = 0.5 * (rout - rin)
 
 END SUBROUTINE AJAX_FIND_MIDPLANE
 
