@@ -113,12 +113,11 @@ REAL(KIND=rspec), PRIVATE, PARAMETER :: &
 CONTAINS
 
 SUBROUTINE PELLET(k_pel,amupel,rpel,vpel,n_r,den0_r,te0_r,n_p,map_p,s_p,&
-                  pden_r,iflag,message, &
+                  dvol_r,pden_r,iflag,message, &
                   NF,NE_F,IZ_F,AMU_F,E_EF,VC_RF,DEN_REF, &
                   PEL_IONS,T_P,RPEL1_P,SRC_P,DEN0_P,DEN1_P,TE0_P,TE1_P, &
                   R0,A0,BT0,NCSOL,K_PRL,NPRLCLD,IPRLCLD,FPELPRL,PRLINJANG,PRLQ_R,PRLDEP, &
-                  K_DRIFT,DVOL_R_ARRAY,DVOL_R_POINT,ALPHA,LAM,KAPPA,DEL_DRIFT,RHO_RM,RHO2R, &
-                  R_SHIFTED,RHO_R_SHIFTED,RPEL_EVT_P)
+                  N_ABLATED_P,RPEL_EVT_P,RHO_RM)
 
 !!-------------------------------------------------------------------------------
 !!PELLET calculates the ablation profile for solid pellets injected into a plasma
@@ -159,6 +158,7 @@ REAL(KIND=rspec), INTENT(IN) :: &
   vpel                   !!pellet velocity [m/s]
 
 REAL(KIND=rspec), INTENT(IN) :: &
+  dvol_r(:),           & !! Volume of each radial shell [m**3]
   den0_r(:),           & !!initial electron density in radial cells [/m**3]
   te0_r(:),            & !!initial electron temperature in radial cells [keV]
   s_p(:)                 !!distance to the beginning of path segment [m]
@@ -177,9 +177,6 @@ INTEGER, INTENT(IN), OPTIONAL :: &
                          !!=3: HPI2 drift 
   NPRLCLD,             & !!Number of PRL cloudlets from pellet [-]
   IPRLCLD              !!ID number of PRL cloudlet for diag output [-]
-  
-INTEGER, INTENT(IN), OPTIONAL :: &
-  K_DRIFT                !!flag for drift scalings
 
 REAL(KIND=rspec), INTENT(IN), OPTIONAL :: &
   AMU_F(:),            & !!atomic mass number of fast ions [-]
@@ -195,11 +192,7 @@ REAL(KIND=rspec), INTENT(IN), OPTIONAL :: &
   FPELPRL,             & !!PRL fraction of pellet mass to drift [-]
   PRLINJANG,           & !!PRL injection angle (LFS=0, HFS=pi) [radians]
   PRLQ_R(:),           & !!q profile for PRL model [-]
-  RHO_RM(:),           & !!rho original grid
-  RHO2R(:),            & !!radial array from rho
-  ALPHA,               & !!injection angle for HPI2 drift
-  LAM,                 & !!.. for HPI2 drift
-  KAPPA                  !!plasma elongation
+  RHO_RM(:)              !!rho original grid
 
 
 !!Declaration of output variables
@@ -223,22 +216,12 @@ REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
   T_P(:),              & !!time of pellet entry to path cells [s]
   RPEL1_P(:),          & !!pellet effective radius at exit from path cells [m]
   SRC_P(:),            & !!source rate in path cells [/s]
+  N_ABLATED_P(:),      & !! Number of ablated particles at each event [-]
   DEN0_P(:),           & !!electron density at entrance to path cells [keV]
   DEN1_P(:),           & !!electron density at exit from path cells [keV]
   TE0_P(:),            & !!electron temperature at entrance to path cells [keV]
   TE1_P(:),            & !!electron temperature at exit from path cells [keV]
-  PRLDEP(:),           & !!resulting density deposition from PRL [/m**3]
-  DEL_DRIFT              !!drift calculated from HPI2 scaling
-
-REAL(KIND=rspec), INTENT(OUT), OPTIONAL, ALLOCATABLE :: &
-  RHO_R_SHIFTED(:,:),    & !!rho location shifted by radial drift term
-  R_SHIFTED(:,:)           !!radial grid shift [cm]
-
-REAL(KIND=rspec), OPTIONAL, INTENT(IN) :: &
-  DVOL_R_ARRAY(:)              !!volume of plasma cell i [m**3]
-
-REAL(KIND=rspec), OPTIONAL, INTENT(OUT), ALLOCATABLE :: &
-  DVOL_R_POINT(:)           !!volume of plasma cell i [m**3]
+  PRLDEP(:)              !!resulting density deposition from PRL [/m**3]
 
 REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
   RPEL_EVT_P(:)
@@ -476,14 +459,15 @@ ENDIF
 
 !!Zero output arrays
 pden_r(:)=0
-IF(PRESENT(T_P)) T_P(:)=0
-IF(PRESENT(RPEL1_P)) RPEL1_P(:)=0.
-IF(PRESENT(SRC_P)) SRC_P(:)=0
-IF(PRESENT(DEN0_P)) DEN0_P(:)=0
-IF(PRESENT(DEN1_P)) DEN1_P(:)=0
-IF(PRESENT(TE0_P)) TE0_P(:)=0
-IF(PRESENT(TE1_P)) TE1_P(:)=0
-IF(PRESENT(RPEL_EVT_P)) RPEL_EVT_P(:)=0.
+IF(PRESENT(T_P)) T_P(:)=0.0_rspec
+IF(PRESENT(RPEL1_P)) RPEL1_P(:)=0.0_rspec
+IF(PRESENT(SRC_P)) SRC_P(:)=0.0_rspec
+IF(PRESENT(DEN0_P)) DEN0_P(:)=0.0_rspec
+IF(PRESENT(DEN1_P)) DEN1_P(:)=0.0_rspec
+IF(PRESENT(TE0_P)) TE0_P(:)=0.0_rspec
+IF(PRESENT(TE1_P)) TE1_P(:)=0.0_rspec
+IF(PRESENT(RPEL_EVT_P)) RPEL_EVT_P(:)=0.0_rspec
+IF(PRESENT(N_ABLATED_P)) N_ABLATED_P(:)=0.0_rspec
 
 !!Set private pellet parameters for normalizations
 rhosrp0_pl=(2*amup_pl*z_protonmass*denm_pl)*rpel_pl
@@ -492,15 +476,6 @@ rhosrp0_pl=(2*amup_pl*z_protonmass*denm_pl)*rpel_pl
 t=0
 rp=rpel_pl
 xrhoro_pl=0
-
-IF(PRESENT(K_DRIFT)) THEN
-  ALLOCATE(R_SHIFTED(3,n_r+1), &
-           RHO_R_SHIFTED(3,n_r+1), &
-           DVOL_R_POINT(n_r+1))
-  R_SHIFTED(:,:)=0
-  RHO_R_SHIFTED(:,:)=0
-  DVOL_R_POINT(:)=0
-ENDIF
 
 IF(PRESENT(NPRLCLD)) THEN
    ngrid = N_R - NCSOL
@@ -531,10 +506,6 @@ l_inside=.FALSE.
 
 !!Flag to indicate whether pellet has entered and exited plasma
 l_inout=.FALSE.
-
-PRINT *, "Initial pellet radius                 : ", rp
-PRINT *, "Pre loop density source total         : ", srcp_tot
-PRINT *, "======================================================="
 
 DO l=1,n_p
 
@@ -586,8 +557,9 @@ DO l=1,n_p
       IF(PRESENT(TE0_P)) TE0_P(l)=teold
       IF(PRESENT(TE1_P)) TE1_P(l)=tenew
       IF(PRESENT(SRC_P)) SRC_P(l)=srcp
+      IF(PRESENT(N_ABLATED_P)) N_ABLATED_P(l)=srcp*dvol_r(i)
 
-      srcp_tot = srcp_tot + srcp*DVOL_R_ARRAY(i)
+      srcp_tot = srcp_tot + srcp*dvol_r(i)
 
       IF(PRESENT(RPEL_EVT_P)) THEN
         IF(srcp /= 0.0_RSPEC .AND. ABS(rpold**3 - rp**3) > TINY(1.0_RSPEC)) THEN
@@ -597,12 +569,12 @@ DO l=1,n_p
         ENDIF
       ENDIF
 
-      PRINT *, "Current rho location                  : ", RHO_RM(i)
-      PRINT *, "Flux tube volume at current rho       : ", DVOL_R_ARRAY(i)
-      PRINT *, "Density source in cell                : ", srcp
-      PRINT *, "Sum density source so far             : ", srcp_tot
-      PRINT *, "Remaining atoms in pellet             : ", (4.0*z_pi/3.0)*(rp**3)*2.0*denm_pl
-      PRINT *, "======================================================="
+      ! PRINT *, "Current rho location                  : ", RHO_RM(i)
+      ! PRINT *, "Flux tube volume at current rho       : ", dvol_r(i)
+      ! PRINT *, "Density source in cell                : ", srcp
+      ! PRINT *, "Sum density source so far             : ", srcp_tot
+      ! PRINT *, "Remaining atoms in pellet             : ", (4.0*z_pi/3.0)*(rp**3)*2.0*denm_pl
+      ! PRINT *, "======================================================="
 
       IF (K_PRL .gt.0 .and. PRESENT(NPRLCLD) .and. rp > 0.0) THEN   !! Call PRL drift model
 
