@@ -140,7 +140,7 @@ REAL(KIND=rspec) :: &
 !-------------------------------------------------------------------------------
 !Declaration of other variables
 LOGICAL :: &
-  l_fa,l_fb(3)
+  l_fa,l_fb(3),l_found_tangent
 
 CHARACTER(len=256) :: &
   cn_msg,cn_sum,cn_tmp,cn_out,iomsg_text
@@ -156,7 +156,7 @@ INTEGER :: &
 
 INTEGER :: &
   i,i0,idum(5),ii,j,jj,kk,n,n_c,n_p,nc,nefmax,nf,iflag, &
-  nrho_ajax,ntheta_ajax,nzeta_ajax
+  nrho_ajax,ntheta_ajax,nzeta_ajax,iseg_tan
 
 INTEGER, ALLOCATABLE :: &
   irho_c(:),izone_c(:), &
@@ -170,18 +170,20 @@ INTEGER, PARAMETER :: &
 REAL(KIND=rspec) :: &
   drp,drso,frpen,fvpen,hnorm,pel_ions,ptemp,q1,raxis,rpen,rsoff,rtot, &
   rdum(5),r_flx(3),r_cyl(3),rseg_c(3,2),volp,volpen,dndlv(4,5),dndlh(4,5), &
-  timndl(4),vR,vZ,alph,Del_drift,alpha,DelR,kappa,lam,rhor_check
+  timndl(4),vR,vZ,alph,drift_distance,alpha,DelR,kappa,lamda,rhor_check, &
+  s_tan,r_cyl_tan(3),r_flx_tan(3),rminor_pair(2), &
+  n_tan,n_axis,n_lost,n_bal
 
 REAL(KIND=rspec), ALLOCATABLE :: &
   cur_rm(:),den_r(:),dvol_r(:),pden_r(:),rho_r(:),rho_rm(:),te_r(:), &
   dn0_r(:),zbr_r(:),amu_f(:),e0_f(:),p_f(:),e_ef(:,:),h_rf(:,:), &
   vc_rf(:,:),den_ref(:,:,:), &
   t_p(:),s_p(:),te0_p(:),te1_p(:),den0_p(:),den1_p(:),rpel1_p(:), &
-  src_p(:),rcyl_p(:,:),rflx_p(:,:),rho2r_temp(:,:),rho_temp(:,:),rho2r(:), &
+  src_p(:),n_ablated_p(:),rcyl_p(:,:),rflx_p(:,:),rho2r_temp(:,:),rho_temp(:,:),rho2r(:), &
   s_c(:), pedte1(:), pedte2(:), pedne1(:), pedne2(:), prlq_r(:), prldep(:), &
   r_shifted(:,:),rho_r_shifted(:,:),dvol_r_point(:),rho_r_map(:),shifted_pro(:), &
   conv_check(:,:),flx_check(:),cyl_check(:), &
-  drp_arr(:),ds_r(:),ds_drift_r(:),delta_ne_drift_r(:), &
+  drp_arr(:),ds_r(:),ds_r_drift(:),delta_ne_drift(:), &
   te_post_r(:),te_drift_post_r(:),ne_post_r(:),ne_drift_post_r(:), &
   rpel_evt_p(:),rpel_drift_r(:),rpel_r(:), &
   rpel_cyl_r(:,:),rpel_cyl_drift_r(:,:)
@@ -445,9 +447,9 @@ ALLOCATE(cur_rm(n), &
          rho_r(n), &
          rho_rm(n), &
          drp_arr(n), &
-         dS_r(n), &
-         ds_drift_r(n), &
-         delta_ne_drift_r(n), &
+         ds_r(n), &
+         ds_r_drift(n), &
+         delta_ne_drift(n), &
          te_post_r(n), &
          te_drift_post_r(n), &
          ne_post_r(n), &
@@ -475,8 +477,8 @@ ALLOCATE(cur_rm(n), &
   rho_rm(:)=0
   drp_arr(:)=0
   ds_r(:)=0
-  ds_drift_r(:)=0
-  delta_ne_drift_r(:)=0
+  ds_r_drift(:)=0
+  delta_ne_drift(:)=0
   te_post_r(:)=0
   te_drift_post_r(:)=0
   ne_post_r(:)=0
@@ -883,6 +885,7 @@ ALLOCATE(irho_p(6*n), &
          den0_p(6*n), &
          den1_p(6*n), &
          src_p(6*n), &
+         n_ablated_p(6*n), &
          rpel1_p(6*n), &
          rho2r_temp(3,n), &
          rho_temp(3,n), &
@@ -897,24 +900,25 @@ ALLOCATE(irho_p(6*n), &
 
   irho_p(:)=0
   izone_p(:)=0
-  s_p(:)=0
-  t_p(:)=0
-  te0_p(:)=0
-  te1_p(:)=0
-  den0_p(:)=0
-  den1_p(:)=0
-  src_p(:)=0
-  rpel1_p(:)=0
-  rcyl_p(:,:)=0
-  rflx_p(:,:)=0
-  rho2r_temp(:,:)=0
-  rho_temp(:,:)=0
-  rho2r(:)=0
-  r_shifted(:,:)=0
-  rho_r_shifted(:,:)=0
-  conv_check(:,:)=0
-  flx_check(:)=0
-  cyl_check(:)=0
+  s_p(:)=0.0_rspec
+  t_p(:)=0.0_rspec
+  te0_p(:)=0.0_rspec
+  te1_p(:)=0.0_rspec
+  den0_p(:)=0.0_rspec
+  den1_p(:)=0.0_rspec
+  src_p(:)=0.0_rspec
+  n_ablated_p(:)=0.0_rspec
+  rpel1_p(:)=0.0_rspec
+  rcyl_p(:,:)=0.0_rspec
+  rflx_p(:,:)=0.0_rspec
+  rho2r_temp(:,:)=0.0_rspec
+  rho_temp(:,:)=0.0_rspec
+  rho2r(:)=0.0_rspec
+  r_shifted(:,:)=0.0_rspec
+  rho_r_shifted(:,:)=0.0_rspec
+  conv_check(:,:)=0.0_rspec
+  flx_check(:)=0.0_rspec
+  cyl_check(:)=0.0_rspec
 
 vR = rseg_p(1,2) - rseg_p(1,1)
 vZ = rseg_p(3,2) - rseg_p(3,1)
@@ -927,11 +931,6 @@ CALL TRACK(n,rho_rm,2,rseg_p, &
            IZONE_INT=izone_p, &
            RCYL_INT=rcyl_p, &
            RFLX_INT=rflx_p)
-
-ALLOCATE(idxMin(1))
-idxMin(:)=0
-
-kappa = e1
 
 !Check messages
 IF(iflag /= 0) THEN
@@ -951,14 +950,10 @@ ELSE
   CALL LOG_RUN_STEP('Track pellet path','done')
 ENDIF
 
-idxMin = MINLOC(rflx_p(1,1:n_p))
-
-lam = rflx_p(1,idxMin(1))
-
 !-------------------------------------------------------------------------------
 !Call PELLET
 !-------------------------------------------------------------------------------
-CALL PELLET(k_pel,amu_pel,r_pel,v_pel,nc,den_r,te_r,n_p-1,izone_p,s_p, &
+CALL PELLET(k_pel,amu_pel,r_pel,v_pel,nc,den_r,te_r,n_p-1,izone_p,s_p,dvol_r &
             pden_r,iflag,message, &
             NF=nf, &
             NE_F=ne_f, &
@@ -985,10 +980,10 @@ CALL PELLET(k_pel,amu_pel,r_pel,v_pel,nc,den_r,te_r,n_p-1,izone_p,s_p, &
             FPELPRL=fpelprl, &
             PRLINJANG=prlinjang, &
             PRLQ_R=prlq_r,   &
-            PRLDEP=prldep, & 
-            DVOL_R_ARRAY=dvol_r, &
-            RHO_RM=rho_rm, &
-            RPEL_EVT_P=rpel_evt_p)
+            PRLDEP=prldep, &
+            N_ABLATED_P=n_ablated_p, &
+            RPEL_EVT_P=rpel_evt_p, &
+            RHO_RM=rho_rm)
 
 !Check messages
 IF(iflag < 0) THEN
@@ -1007,25 +1002,57 @@ ELSE
   CALL LOG_RUN_STEP('Pellet ablation and deposition','done')
 ENDIF
 
-Del_drift = 0.0_rspec
+drift_distance = 0.0_rspec
 
 SELECT CASE (k_drift)
 CASE(0)
+  delta_ne_drift(:)=pden_r(:)
 CASE(2)
   CALL DRIFT_BAYLOR_SCALE(bt0,te_r(1)*1.0e3,pedte*1.0e3,r_pel*1.0e1,q1, &
-                      Del_drift)
+                      drift_distance)
 CASE(3)
-  CALL DRIFT_HPI2_SCALE(v_pel,r_pel*1.0e3,den_r(1)*1.0e-19,te_r(1),ALPHA,LAM, &
-                  a0,r0,bt0,KAPPA,Del_drift)
+  CALL TRACK_TANGENCY(n_p,s_p,rcyl_p,rflx_p, &
+                      s_tan,r_cyl_tan,r_flx_tan,iseg_tan, &
+                      l_found_tangent,iflag,message)
+
+  IF(iflag > 0 .OR. .NOT. l_found_tangent) THEN
+    CALL LOG_ERROR(TRIM(message))
+    GOTO 9999
+  ENDIF
+
+  CALL AJAX_FIND_MIDPLANE(2,(/r_flx_tan(1),1.0_rspec/),rminor_pair,iflag,message)
+
+  IF(iflag > 0) THEN
+    CALL LOG_ERROR(TRIM(message))
+    GOTO 9999
+  ENDIF
+  IF(rminor_pair(2) <= 0.0_rspec) THEN
+    CALL LOG_ERROR('Invalid minor radius at the LCFS')
+    GOTO 9999
+  ENDIF
+
+  lambda = rminor_pair(1)/rminor_pair(2)
+
+  IF(lamdba < 0.0_rspec .OR. lambda >= 1.0_rspec) THEN
+    CALL LOG_ERROR('HPI2 drift scaling requires 0 <= lambda < 1')
+    GOTO 9999
+  ENDIF
+
+  CALL DRIFT_HPI2_SCALE(v_pel,r_pel*1.0e3,den_r(1)*1.0e-19,te_r(1),alpha,lambda, &
+                  a0,r0,bt0,e1,drift_distance)
+
+  CALL DRIFT_HPI2_DEPOSITION(n,rho_rm,dvol_r,n_p,rcyl_p,rflx_p,izone_p,n_ablated_p, &
+                            drift_distance,delta_ne_drift,iflag,message, &
+                            N_TAN=n_tan,N_AXIS=n_axis,N_LOST=n_lost,N_BAL=n_bal)
 END SELECT
 
-IF(K_DRIFT .NE. 0) THEN
-  CALL DRIFT_REMAP_DEPOSITION(k_drift,ncplas,n,(n_p - 1),rho_r,rho_rm,izone_p,rcyl_p,rflx_p, &
-                        pden_r,src_p,Del_drift,shifted_pro,message,iflag, &
-                        DVOL_R=dvol_r,RPEL_EVT_P=rpel_evt_p,RPEL_R=rpel_r, &
-                        RPEL_DRIFT_R=rpel_drift_r,RPEL_CYL_R=rpel_cyl_r, &
-                        RPEL_CYL_DRIFT_R=rpel_cyl_drift_r)
-ENDIF
+! IF(K_DRIFT .NE. 0) THEN
+!   CALL DRIFT_REMAP_DEPOSITION(k_drift,ncplas,n,(n_p - 1),rho_r,rho_rm,izone_p,rcyl_p,rflx_p, &
+!                         pden_r,src_p,drift_distance,shifted_pro,message,iflag, &
+!                         DVOL_R=dvol_r,RPEL_EVT_P=rpel_evt_p,RPEL_R=rpel_r, &
+!                         RPEL_DRIFT_R=rpel_drift_r,RPEL_CYL_R=rpel_cyl_r, &
+!                         RPEL_CYL_DRIFT_R=rpel_cyl_drift_r)
+! ENDIF
 
 IF(iflag /= 0) THEN
   CALL WRITE_LINE(n_msg,message,1,1)
@@ -1035,7 +1062,7 @@ IF(iflag /= 0) THEN
 ENDIF
 
 CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),pedte, &
-                alpha,lam,a0,r0,bt0,kappa,q1,Del_drift)
+                alpha,lambda,a0,r0,bt0,e1,q1,drift_distance)
 
 !-------------------------------------------------------------------------------
 !Fractional radius and volume penetrated
@@ -1246,28 +1273,25 @@ ENDIF
 !Normalize pellet deposition outputs
 !-------------------------------------------------------------------------------
 !shifted_pro is the drifted density perturbation returned by DRIFT_REMAP_DEPOSITION.
-!dS_r and dS_r_drift are derived here so both density and conserved-particle
+!ds_r and ds_r_drift are derived here so both density and conserved-particle
 !forms are always written with one unambiguous meaning.
-dS_r(:)=0.0_rspec
-ds_drift_r(:)=0.0_rspec
-delta_ne_drift_r(:)=pden_r(:)
+ds_r(:)=0.0_rspec
+ds_r_drift(:)=0.0_rspec
 
-DO i=1,n
-  IF(drp_arr(i) > 0.0_rspec) dS_r(i)=pden_r(i)*dvol_r(i)/drp_arr(i)
+DO i=1,n-1
+  ds_r(i)=pden_r(i)*dvol_r(i)/(rho_rm(i+1) - rho_rm(i))
 ENDDO
 
 IF(k_drift /= 0) THEN
-  DO i=1,n
-    delta_ne_drift_r(i)=shifted_pro(i)
-    IF(drp_arr(i) > 0.0_rspec) &
-      ds_drift_r(i)=delta_ne_drift_r(i)*dvol_r(i)/drp_arr(i)
+  DO i=1,n-1
+      ds_r_drift(i)=delta_ne_drift(i)*dvol_r(i)/(rho_rm(i+1) - rho_rm(i))
   ENDDO
 ELSE
-  ds_drift_r(:)=dS_r(:)
+  ds_r_drift(:)=ds_r(:)
 ENDIF
 
 ne_post_r(:)=den_r(:)+pden_r(:)
-ne_drift_post_r(:)=den_r(:)+delta_ne_drift_r(:)
+ne_drift_post_r(:)=den_r(:)+delta_ne_drift(:)
 te_post_r(:)=te_r(:)
 te_drift_post_r(:)=te_r(:)
 
@@ -1278,7 +1302,7 @@ DO i=1,n
   ENDIF
 
   IF(ne_drift_post_r(i) > TINY(1.0_rspec)) THEN
-    te_drift_post_r(i)=(den_r(i)*te_r(i)-delta_ne_drift_r(i) &
+    te_drift_post_r(i)=(den_r(i)*te_r(i)-delta_ne_drift(i) &
                        *(2.0_rspec/3.0_rspec)*z_eion)/ne_drift_post_r(i)
   ENDIF
 ENDDO
@@ -1438,22 +1462,22 @@ descpro(npro)='Electron density perturbation'
 valpro(:,npro)=pden_r(:)
 
 npro=npro+1
-namepro(npro)='dS_r'
+namepro(npro)='ds_r'
 unitpro(npro)='particles/rho'
 descpro(npro)='Deposited particles per normalized rho'
-valpro(:,npro)=dS_r(:)
+valpro(:,npro)=ds_r(:)
 
 npro=npro+1
 namepro(npro)='delta_ne_drift'
 unitpro(npro)='/m**3'
 descpro(npro)='Drifted electron density perturbation'
-valpro(:,npro)=delta_ne_drift_r(:)
+valpro(:,npro)=delta_ne_drift(:)
 
 npro=npro+1
-namepro(npro)='dS_r_drift'
+namepro(npro)='ds_r_drift'
 unitpro(npro)='particles/rho'
 descpro(npro)='Drifted deposited particles per normalized rho'
-valpro(:,npro)=ds_drift_r(:)
+valpro(:,npro)=ds_r_drift(:)
 
 npro=npro+1
 namepro(npro)='rpel_r'
