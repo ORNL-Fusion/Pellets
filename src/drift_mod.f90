@@ -333,6 +333,186 @@ Del_drift = C1*((v_p/100)**C2)*(r_p**C3)*(ne0**C4) &
 
 END SUBROUTINE DRIFT_HPI2_SCALE
 
+SUBROUTINE DRIFT_HPI2_DEPOSITION(n_rm,rho_rm,dvol_r,n_p,rcyl_p,rflx_p,map_p,n_ablated_p,drift_distance, &
+                                 delta_ne_drift,iflag,message, &
+                                 n_tan,n_axis,n_lost,n_bal)
+  !!
+  INTEGER, INTENT(IN) :: &
+    n_rm,                & !! Number of points in interface/node grid [-]
+    n_p                    !! Number of nodes + intersections [-]
+
+  INTEGER, INTENT(IN) :: &
+    map_p(:)               !! Plasma cell for each path segment [-]
+
+  REAL(KIND=rspec), INTENT(IN) :: &
+    drift_distance         !! Drift distance in minor radius [m]
+
+  REAL(KIND=rspec), INTENT(IN) :: & 
+    rho_rm(:),              & !! Radial node interface grid [-]
+    dvol_r(:),              & !! Volume of each radial shell [m**3]
+    rcyl_p(:,:),            & !! Cylindrical coordinates of ablation events [m,rad,m]
+    rflx_p(:,:),            & !! Flux coordinates of ablation events [-,rad,rad]
+    n_ablated_p(:)            !! Number of particles ablated at each event [-]
+
+  CHARACTER(len=*), INTENT(OUT) :: &
+    message                !!warning or error message [character]
+
+  INTEGER, INTENT(OUT) :: &
+    iflag                  !!error and warning flag [-]
+                          !!=-1 warning
+                          !!=0 none
+                          !!=1 error
+  
+  REAL(KIND=rspec), INTENT(OUT) :: &
+    delta_ne_drift(n_rm)     !! Drifted density profile [1/m**3]
+
+  REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
+     N_TAN,               & !! Number of ablated particles shifted by outward bias [-]
+     N_AXIS,              & !! Number of particles that cross the magnetic axis [-]
+     N_LOST,              & !! Number of particles lost outside the domain [-]
+     N_BAL                  !! Particle balance (ablated - deposited - lost)
+
+  INTEGER :: &
+    ll,ii,jj
+
+  REAL(KIND=rspec) :: &
+    tau,rhor_p,rhoz_p,grad_rho,s,rm_lo,rm_hi, &
+    overlap,fraction,a_edge,width,inside,overlap_axis, &
+    n_total,n_lost_count
+
+  REAL(KIND=rspec) :: &
+    rminor_rm(n_rm),n_deposited_r(n_rm), &
+    car_start(3),car_end(3),car_evt(3),cyl_evt(3),flx_evt(3), &
+    g_cyl(6)
+
+  REAL(KIND=rspec), PARAMETER :: tan_tol = 0.01_rspec
+  LOGICAL :: tan_flag
+
+  n_lost_count=0.0_rspec
+  n_deposited_r(:)=0.0_rspec
+  delta_ne_drift(:)=0.0_rspec
+  tan_flag = .FALSE.
+  IF(PRESENT(N_TAN)) N_TAN=0.0_rspec
+  IF(PRESENT(N_AXIS)) N_AXIS=0.0_rspec
+  IF(PRESENT(N_LOST)) N_LOST=0.0_rspec
+  IF(PRESENT(N_BAL)) N_BAL=0.0_rspec
+
+  IF(ANY(dvol_r(1:n_rm-1) <= 0.0_rspec)) THEN
+    iflag=1
+    message='DRIFT_HPI2_DEPOSITION(1)/ERROR:flux tube volume dvol_r contains a negative value'
+    RETURN
+  ENDIF
+
+  CALL AJAX_FIND_MIDPLANE(n_rm,rho_rm,rminor_rm,iflag,message)
+
+  IF(iflag > 0) THEN
+    message = 'DRIFT_HPI2_DEPOSITION(2):'//TRIM(message)
+    RETURN
+  ENDIF
+
+  IF(ANY(rminor_rm(2:n_rm) <= rminor_rm(1:n_rm-1))) THEN
+    iflag=1
+    message='DRIFT_HPI2_DEPOSITION(3)/ERROR:rminor must be strictly increasing'
+    RETURN
+  ENDIF
+
+  a_edge = rminor_rm(n_rm)
+
+  DO ll = 1,n_p-1 ! Over number of event points
+
+    IF(n_ablated_p(ll) == 0.0_rspec) CYCLE
+
+    ii = map_p(ll)
+
+    IF(ii < 1 .OR. ii >= n_rm) THEN
+      iflag = 1
+      message = 'DRIFT_HPI2_DEPOSITION(4)/ERROR: ablation outside radial grid'
+      RETURN
+    ENDIF
+
+    CALL AJAX_CYL2CAR(rcyl_p(:,ll),car_start)
+    CALL AJAX_CYL2CAR(rcyl_p(:,ll+1),car_end)
+
+    car_evt(:) = 0.5_rspec * (car_start(:) + car_end(:))
+
+    CALL AJAX_CAR2CYL(car_evt, cyl_evt)
+
+    flx_evt(:) = rflx_p(:,ll)
+
+    CALL AJAX_CYL2FLX(cyl_evt,flx_evt,iflag,message,G_CYL=g_cyl,TAU=tau)
+
+    IF(iflag /= 0) THEN
+      message = 'DRIFT_HPI2_DEPOSITION(5):'//TRIM(message)
+      IF(iflag > 0) RETURN
+    ENDIF
+
+    IF(tau == 0.0_rspec) THEN
+      iflag=1
+      message = 'DRIFT_HPI2_DEPOSITION(6)/ERROR:CYL2FLX coordinate transformation failed, tau=0.0'
+      RETURN
+    ENDIF
+
+    rhor_p = -g_cyl(5)/tau
+    rhoz_p = g_cyl(2)/tau
+    grad_rho = HYPOT(rhor_p,rhoz_p)
+
+    IF(ABS(rhor_p) <= tan_tol*grad_rho) THEN
+      s = 1.0_rspec ! As first approx. we bias shift outward
+      IF(PRESENT(N_TAN)) N_TAN = N_TAN + n_ablated_p(ll)
+      tan_flag = .TRUE.
+    ELSE
+      s = SIGN(1.0_rspec,rhor_p)
+    ENDIF
+
+    rm_lo = rminor_rm(ii) + s*drift_distance
+    rm_hi = rminor_rm(ii+1) + s*drift_distance
+    width = rm_hi - rm_lo
+    inside = MAX(0.0_rspec, MIN(rm_hi,a_edge) - MAX(rm_lo,-a_edge))
+    n_lost_count = n_lost_count + n_ablated_p(ll)*(1.0_rspec - inside/width)
+
+    IF(PRESENT(N_AXIS) .AND. rm_lo < 0.0_rspec) THEN
+      N_AXIS = N_AXIS + n_ablated_p(ll) * MIN(1.0_rspec,-rm_lo/width)
+    ENDIF
+
+    DO jj=1,n_rm-1 ! Over number of radial node points
+
+      IF(rminor_rm(jj+1) <= MAX(0.0_rspec,rm_lo,-rm_hi)) CYCLE
+      IF(rminor_rm(jj) >= MAX(rm_hi,-rm_lo)) EXIT
+
+      ! Overlap on the original side of the axis.
+      overlap = MAX(0.0_rspec, MIN(rm_hi,rminor_rm(jj+1)) &
+                            - MAX(rm_lo,rminor_rm(jj)))
+
+      ! The negative part of the shifted interval maps to positive minor radius.
+      overlap_axis = MAX(0.0_rspec, MIN(-rm_lo,rminor_rm(jj+1)) &
+                                  - MAX(-rm_hi,rminor_rm(jj)))
+      fraction = (overlap + overlap_axis) / (rm_hi - rm_lo)
+
+      n_deposited_r(jj) = n_deposited_r(jj) + fraction * n_ablated_p(ll)
+
+    ENDDO ! Over number of radial node points
+
+  ENDDO ! Over number of event points
+
+  IF(tan_flag) THEN
+    iflag = -1
+    message = 'DRIFT_HPI2_DEPOSITION(7)/WARNING:drift direction nearly tangent to the flux surface'
+  ENDIF
+
+  DO jj=1,n_rm-1 ! Over number of radial node points
+
+    delta_ne_drift(jj) = n_deposited_r(jj) / dvol_r(jj)
+
+  ENDDO ! Over number of radial node points
+
+  IF(PRESENT(N_LOST)) N_LOST = n_lost_count
+  IF(PRESENT(N_BAL)) THEN
+      n_total = SUM(n_ablated_p(1:n_p-1))
+      N_BAL = n_total - SUM(n_deposited_r(1:n_rm-1)) - n_lost_count
+  ENDIF
+
+END SUBROUTINE DRIFT_HPI2_DEPOSITION
+
 SUBROUTINE DRIFT_REMAP_DEPOSITION(k_drift,ncplas,n,n_evt,rho_r,rho_rm,map_p,rcyl_p,rflx_p, &
                                   pden_r,src_p,drift,shifted_pro,message,iflag, &
                                   DVOL_R,RPEL_EVT_P,RPEL_R,RPEL_DRIFT_R, &
