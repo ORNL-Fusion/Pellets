@@ -232,7 +232,7 @@ SUBROUTINE DRIFT_PARKS_SCALE(W,r_p,ne_inf,Te_inf,R,B,M0, &
 
 END SUBROUTINE DRIFT_PARKS_SCALE
 
-SUBROUTINE DRIFT_BAYLOR_SCALE(B,Te0,Teped,r_pel,qa, &
+SUBROUTINE DRIFT_D3D_SCALE(B,Te0,Teped,r_pel,qa, &
                         DelR)
 
 REAL(KIND=RSPEC), intent(in) :: &
@@ -253,9 +253,9 @@ real(kind=rspec), intent(out) :: &
 
 DelR = B**(-0.15)*Te0**(-0.13)*Teped**(0.5)*r_pel**(0.76)*qa**(-0.15)
 
-END SUBROUTINE DRIFT_BAYLOR_SCALE
+END SUBROUTINE DRIFT_D3D_SCALE
 
-SUBROUTINE DRIFT_HPI2_SCALE(v_p,r_p,ne0,Te0,alpha,Lambda,a0,r0, &
+SUBROUTINE DRIFT_HPI2_SCALE(v_p,r_p,ne0,Te0,alpha,lambda,a0,r0, &
                       B0,kappa,Del_drift)
 
 real(kind=rspec), parameter :: &
@@ -295,7 +295,7 @@ real(kind=rspec), intent(in) :: &
 !> pellet injection angle w.r.t the horizontal
 !> outward direction in range [-pi, pi]
 !> input from PELLET NA.
-  Lambda,   &
+  lambda,   &
 !> "impact parameter of the pellet trajectory" [-]
 !> input from PELLET NA.
   a0,       &
@@ -335,43 +335,66 @@ END SUBROUTINE DRIFT_HPI2_SCALE
 
 SUBROUTINE DRIFT_HPI2_DEPOSITION(n_rm,rho_rm,dvol_r,n_p,rcyl_p,rflx_p,map_p,n_ablated_p,drift_distance, &
                                  delta_ne_drift,iflag,message, &
-                                 n_tan,n_axis,n_lost,n_bal)
+                                 N_TAN,N_AXIS,N_TOT,N_LOST,N_BAL)
   !!
+  ! ----- Declaration of input variables --------------------------------------
   INTEGER, INTENT(IN) :: &
-    n_rm,                & !! Number of points in interface/node grid [-]
-    n_p                    !! Number of nodes + intersections [-]
+    n_rm,                & 
+      !! Number of points in interface/node grid [-]
+    n_p                    
+      !! Number of nodes + intersections [-]
 
   INTEGER, INTENT(IN) :: &
-    map_p(:)               !! Plasma cell for each path segment [-]
+    map_p(:)               
+      !! Plasma cell for each path segment [-]
 
   REAL(KIND=rspec), INTENT(IN) :: &
-    drift_distance         !! Drift distance in minor radius [m]
+    drift_distance         
+      !! Drift distance in minor radius [m]
 
   REAL(KIND=rspec), INTENT(IN) :: & 
-    rho_rm(:),              & !! Radial node interface grid [-]
-    dvol_r(:),              & !! Volume of each radial shell [m**3]
-    rcyl_p(:,:),            & !! Cylindrical coordinates of ablation events [m,rad,m]
-    rflx_p(:,:),            & !! Flux coordinates of ablation events [-,rad,rad]
-    n_ablated_p(:)            !! Number of particles ablated at each event [-]
+    rho_rm(:),              & 
+      !! Radial node interface grid [-]
+    dvol_r(:),              & 
+      !! Volume of each radial shell [m\(^3)\]
+    rcyl_p(:,:),            & 
+      !! Cylindrical coordinates of ablation events 
+      !! [m,rad,m]
+    rflx_p(:,:),            & 
+      !! Flux coordinates of ablation events 
+      !! [-,rad,rad]
+    n_ablated_p(:)            
+      !! Number of particles ablated at each event [-]
 
+
+  ! ----- Declaration of output variables -------------------------------------
   CHARACTER(len=*), INTENT(OUT) :: &
-    message                !!warning or error message [character]
+    message               
+      !! Warning or error message [character], blank on success
 
   INTEGER, INTENT(OUT) :: &
-    iflag                  !!error and warning flag [-]
-                          !!=-1 warning
-                          !!=0 none
-                          !!=1 error
+    iflag
+      !! Completion status flag: `-1` for warning, `0` for success,
+      !! `1` for an error.
   
   REAL(KIND=rspec), INTENT(OUT) :: &
-    delta_ne_drift(n_rm)     !! Drifted density profile [1/m**3]
+    delta_ne_drift(n_rm)     
+      !! Drifted density profile [1/m**3]
 
   REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
-     N_TAN,               & !! Number of ablated particles shifted by outward bias [-]
-     N_AXIS,              & !! Number of particles that cross the magnetic axis [-]
-     N_LOST,              & !! Number of particles lost outside the domain [-]
-     N_BAL                  !! Particle balance (ablated - deposited - lost)
+     N_TAN,               & 
+      !! Number of ablated particles shifted by outward bias [-]
+     N_AXIS,              & 
+      !! Number of particles that cross the magnetic axis [-]
+     N_TOT,               & 
+      !! Total number of ablated particles [-]
+     N_LOST,              & 
+      !! Number of particles lost outside the domain [-]
+     N_BAL                  
+      !! Particle balance residual (ablated - deposited - lost)
 
+
+  ! ----- Declaration of local variables --------------------------------------
   INTEGER :: &
     ll,ii,jj
 
@@ -388,15 +411,21 @@ SUBROUTINE DRIFT_HPI2_DEPOSITION(n_rm,rho_rm,dvol_r,n_p,rcyl_p,rflx_p,map_p,n_ab
   REAL(KIND=rspec), PARAMETER :: tan_tol = 0.01_rspec
   LOGICAL :: tan_flag
 
+  ! ----- Initialisation ------------------------------------------------------
+  iflag=0
+  message=''
+
   n_lost_count=0.0_rspec
   n_deposited_r(:)=0.0_rspec
   delta_ne_drift(:)=0.0_rspec
   tan_flag = .FALSE.
+
   IF(PRESENT(N_TAN)) N_TAN=0.0_rspec
   IF(PRESENT(N_AXIS)) N_AXIS=0.0_rspec
   IF(PRESENT(N_LOST)) N_LOST=0.0_rspec
   IF(PRESENT(N_BAL)) N_BAL=0.0_rspec
 
+  ! ---------------------------------------------------------------------------
   IF(ANY(dvol_r(1:n_rm-1) <= 0.0_rspec)) THEN
     iflag=1
     message='DRIFT_HPI2_DEPOSITION(1)/ERROR:flux tube volume dvol_r contains a negative value'
@@ -505,13 +534,183 @@ SUBROUTINE DRIFT_HPI2_DEPOSITION(n_rm,rho_rm,dvol_r,n_p,rcyl_p,rflx_p,map_p,n_ab
 
   ENDDO ! Over number of radial node points
 
+  n_total = SUM(n_ablated_p(1:n_p-1))
+
+  IF(PRESENT(N_TOT)) N_TOT = n_total
   IF(PRESENT(N_LOST)) N_LOST = n_lost_count
-  IF(PRESENT(N_BAL)) THEN
-      n_total = SUM(n_ablated_p(1:n_p-1))
-      N_BAL = n_total - SUM(n_deposited_r(1:n_rm-1)) - n_lost_count
-  ENDIF
+  IF(PRESENT(N_BAL)) N_BAL = n_total - SUM(n_deposited_r(1:n_rm-1)) - n_lost_count
 
 END SUBROUTINE DRIFT_HPI2_DEPOSITION
+
+SUBROUTINE DRIFT_D3D_DEPOSITION(n_rm,rho_rm,n_p,n_ablated_p,rflx_p,rcyl_p,dvol_r,v_pel,t_p,s_p,drift_distance,delta_ne_drift,iflag,message,N_TOT,N_LOST,N_BAL)
+  !!
+  ! ----- Declaration of input variables --------------------------------------
+  INTEGER, INTENT(IN) :: &
+    n_rm,                & 
+      !! Number of points in interface/node grid [-]
+    n_p                    
+      !! Number of nodes + intersections [-]
+
+  REAL(KIND=rspec), INTENT(IN) :: &
+    v_pel,               &
+      !! Pellet velocity [m/s]
+    drift_distance         
+      !! Drift distance in minor radius [m]
+
+  REAL(KIND=rspec), INTENT(IN) :: & 
+    rho_rm(:),           & 
+      !! Radial node interface grid [-]
+    dvol_r(:),           & 
+      !! Volume of each radial shell [m\(^3)\]
+    t_p(:),              &
+      !! Time at completion of ablation interval [s]
+    s_p(:),              &
+      !! Cumulative distance from the injection point [m]
+    rcyl_p(:,:),         & 
+      !! Cylindrical coordinates of ablation events 
+      !! [m,rad,m]
+    rflx_p(:,:),         & 
+      !! Flux coordinates of ablation events 
+      !! [-,rad,rad]
+    n_ablated_p(:)
+      !! Number of particles ablated at each event [-]
+
+
+  ! ----- Declaration of output variables -------------------------------------
+  CHARACTER(len=*), INTENT(OUT) :: &
+    message               
+      !! Warning or error message [character], blank on success
+
+  INTEGER, INTENT(OUT) :: &
+    iflag
+      !! Completion status flag: `-1` for warning, `0` for success,
+      !! `1` for an error.
+  
+  REAL(KIND=rspec), INTENT(OUT) :: &
+    delta_ne_drift(n_rm)     
+      !! Drifted density profile [1/m**3]
+
+  REAL(KIND=rspec), INTENT(OUT), OPTIONAL :: &
+     N_TOT,               & 
+      !! Total number of ablated particles [-]
+     N_LOST,              & 
+      !! Number of particles lost outside the domain [-]
+     N_BAL                  
+      !! Particle balance (ablated - deposited - lost)
+
+
+  ! ----- Declaration of local variables --------------------------------------
+  INTEGER :: &
+    ll,jj,ll_abl_depth,ll_abl_start
+
+  REAL(KIND=rspec) :: &
+    s_end,fraction,ds,rho_20,rho_peak,sigma_rho, &
+    rho_mid,n_total,s_rho,rho_r,rho_z,tau, &
+    rho_edge,dvdrho_edge,w_out,w_in,n_lost_count,rho_anchor, &
+    flx_abl_depth(3),cyl_abl_depth(3), &
+    car_end(3),car_start(3),car_abl_depth(3), &
+    cyl_20(3),flx_20(3),g_r(n_rm),g_cyl(6)
+
+  REAL(KIND=rspec), PARAMETER :: &
+    f = 0.4_rspec, &
+    tan_tol = 0.01_rspec, &
+    z_pi = 3.141592654 
+    
+  ! ----- Initialisation ------------------------------------------------------
+  iflag=0
+  message=''
+
+  ll_abl_start=0
+  ll_abl_depth=0
+  delta_ne_drift(:)=0.0_rspec
+
+  ! ---------------------------------------------------------------------------
+  DO ll=1,n_p-1
+    IF(n_ablated_p(ll) /= 0.0_rspec) THEN
+      ll_abl_depth = ll
+      flx_abl_depth = rflx_p(:,ll_abl_depth)
+      cyl_abl_depth = rcyl_p(:,ll_abl_depth)
+    ENDIF
+  ENDDO
+
+  DO ll=n_p-1,1,-1
+    IF(n_ablated_p(ll) /= 0.0_rspec) THEN
+      ll_abl_start = ll
+    ENDIF
+  ENDDO
+
+  ds = s_p(ll_abl_depth+1) - s_p(ll_abl_depth)
+  s_end = s_p(1) + v_pel * t_p(ll_abl_depth)
+  fraction = (s_end - s_p(ll_abl_depth))/ds
+  fraction = MAX(0.0_rspec, MIN(1.0_rspec, fraction))
+
+  CALL AJAX_CYL2CAR(rcyl_p(:,ll_abl_depth),car_start)
+  CALL AJAX_CYL2CAR(rcyl_p(:,ll_abl_depth+1),car_end)
+
+  car_abl_depth(:) = car_start(:) + fraction*(car_end(:) - car_start(:))
+  CALL AJAX_CAR2CYL(car_abl_depth,cyl_abl_depth)
+
+  flx_abl_depth(:) = rflx_p(:,ll_abl_depth)
+  CALL AJAX_CYL2FLX(cyl_abl_depth,flx_abl_depth,iflag,message, &
+                    G_CYL=g_cyl,TAU=tau)
+  IF(iflag > 0) RETURN
+
+  IF(ABS(tau) <= TINY(tau)) THEN
+    iflag = 1
+    message = 'DRIFT_D3D_DEPOSITION/ERROR: zero Jacobian at ablation endpoint'
+    RETURN
+  ENDIF
+
+  rho_r = -g_cyl(5)/tau
+  rho_z =  g_cyl(2)/tau
+
+  IF(ABS(rho_r) <= tan_tol*HYPOT(rho_r,rho_z)) THEN
+    s_rho = 1.0_rspec    ! Same outward bias as HPI2
+  ELSE
+    s_rho = SIGN(1.0_rspec,rho_r)
+  ENDIF
+
+  flx_20(:) = flx_abl_depth(:)
+  cyl_20(:) = cyl_abl_depth(:)
+  cyl_20(1) = cyl_abl_depth(1) + drift_distance
+
+  CALL AJAX_CYL2FLX(cyl_20(:),flx_20(:),iflag,message)
+  rho_20=flx_20(1)
+  IF(s_rho < 0.0_rspec) THEN
+    rho_anchor = rflx_p(1,ll_abl_start)
+  ELSE
+    rho_anchor = flx_abl_depth(1)
+  ENDIF
+
+  rho_peak=rho_20 + f * (rho_anchor - rho_20)
+  n_total=SUM(n_ablated_p(1:n_p-1))
+  sigma_rho=ABS(rho_peak - rho_20) / (SQRT(2.0_rspec * LOG(5.0_rspec)))
+
+  DO jj = 1,n_rm-1
+    rho_mid = 0.5_rspec * (rho_rm(jj) + rho_rm(jj+1))
+    g_r(jj) = EXP(-0.5_rspec*((rho_mid-rho_peak)/sigma_rho)**2)
+    IF(s_rho < 0.0_rspec .AND. rho_mid > rho_anchor) g_r(jj) = 0.0_rspec
+  ENDDO
+
+  jj = n_rm-1
+  w_in = SUM(g_r(1:jj)*dvol_r(1:jj))
+  w_out = 0.0_rspec
+
+  IF(s_rho > 0.0_rspec) THEN
+    rho_edge = rho_rm(n_rm)
+    dvdrho_edge = dvol_r(jj)/(rho_rm(jj+1) - rho_rm(jj))
+    w_out = dvdrho_edge * sigma_rho * SQRT(z_pi/2.0_rspec) &
+          * ERFC((rho_edge-rho_peak)/(SQRT(2.0_rspec)*sigma_rho))
+  ENDIF
+
+  n_lost_count = n_total*w_out/(w_in + w_out)
+  delta_ne_drift(1:jj) = n_total*g_r(1:jj)/(w_in + w_out)
+
+  IF(PRESENT(N_TOT)) N_TOT=n_total
+  IF(PRESENT(N_LOST)) N_LOST=n_lost_count
+  IF(PRESENT(N_BAL)) N_BAL=n_total - SUM(delta_ne_drift(1:jj)*dvol_r(1:jj)) - n_lost_count
+
+END SUBROUTINE DRIFT_D3D_DEPOSITION
 
 SUBROUTINE DRIFT_REMAP_DEPOSITION(k_drift,ncplas,n,n_evt,rho_r,rho_rm,map_p,rcyl_p,rflx_p, &
                                   pden_r,src_p,drift,shifted_pro,message,iflag, &
