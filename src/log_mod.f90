@@ -214,13 +214,18 @@ CONTAINS
 
   SUBROUTINE LOG_DRIFT( &
     k_drift,v_pel,r_pel,ne_axis,te_axis,te_ped, &
-    alpha,lambda,a0,r0,bt0,kappa,q_edge,del_drift)
+    alpha,lambda,a0,r0,bt0,kappa,q_edge,del_drift, &
+    N_TOT,N_LOST,N_BAL)
 
     INTEGER, INTENT(IN) :: k_drift
 
     REAL(KIND=rspec), INTENT(IN) :: &
       v_pel,r_pel,ne_axis,te_axis,te_ped, &
       alpha,lambda,a0,r0,bt0,kappa,q_edge,del_drift
+      
+
+    REAL(KIND=rspec), INTENT(IN), OPTIONAL :: &
+      N_TOT,N_LOST,N_BAL
 
     CALL LOG_SECTION('DRIFT')
 
@@ -333,6 +338,15 @@ CONTAINS
         'Invalid k_drift value',k_drift
 
     END SELECT
+
+    IF(k_drift == 2 .OR. k_drift == 3) THEN
+      IF(PRESENT(N_TOT)) WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Ablated particles [-]',N_TOT
+      IF(PRESENT(N_LOST)) WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Particles lost outside the domain [-]',N_LOST
+      IF(PRESENT(N_BAL)) WRITE(OUTPUT_UNIT,'(6x,a,t45,es14.5)') &
+        'Particle balance residual [-]',N_BAL
+    ENDIF
 
   END SUBROUTINE LOG_DRIFT
 
