@@ -76,6 +76,7 @@ To the best of the maintainer’s knowledge, source code in the `master` branch 
 Development on the following list of branches was done with assistance from OpenAI Codex/ChatGPT:
 
 - `develop`
+- `feature/gradb-drifts-v2`
 - `feature/include-gradb-drifts`
 
 AI was used for e.g., implementation suggestions, refactoring, tests, documentation, and debugging. 
