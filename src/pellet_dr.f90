@@ -181,7 +181,7 @@ REAL(KIND=rspec), ALLOCATABLE :: &
   t_p(:),s_p(:),te0_p(:),te1_p(:),den0_p(:),den1_p(:),rpel1_p(:), &
   src_p(:),n_ablated_p(:),rcyl_p(:,:),rflx_p(:,:),rho2r_temp(:,:),rho_temp(:,:),rho2r(:), &
   s_c(:), pedte1(:), pedte2(:), pedne1(:), pedne2(:), prlq_r(:), prldep(:), &
-  r_shifted(:,:),rho_r_shifted(:,:),dvol_r_point(:),rho_r_map(:),shifted_pro(:), &
+  r_shifted(:,:),rho_r_shifted(:,:),dvol_r_point(:),rho_r_map(:), &
   conv_check(:,:),flx_check(:),cyl_check(:), &
   drp_arr(:),ds_r(:),ds_r_drift(:),delta_ne_drift(:), &
   te_post_r(:),te_drift_post_r(:),ne_post_r(:),ne_drift_post_r(:), &
@@ -443,7 +443,6 @@ ALLOCATE(cur_rm(n), &
          te_r(n), &
          pden_r(n), &
          rho_r_map(n), &
-         shifted_pro(n), &
          rho_r(n), &
          rho_rm(n), &
          drp_arr(n), &
@@ -471,7 +470,6 @@ ALLOCATE(cur_rm(n), &
   dvol_r(:)=0
   te_r(:)=0
   pden_r(:)=0
-  shifted_pro(:)=0
   rho_r_map(:)=0
   rho_r(:)=0
   rho_rm(:)=0
@@ -1050,17 +1048,13 @@ CASE(3)
                             N_TAN=n_tan,N_AXIS=n_axis,N_TOT=n_tot,N_LOST=n_lost,N_BAL=n_bal)
 END SELECT
 
-! IF(K_DRIFT .NE. 0) THEN
-!   CALL DRIFT_REMAP_DEPOSITION(k_drift,ncplas,n,(n_p - 1),rho_r,rho_rm,izone_p,rcyl_p,rflx_p, &
-!                         pden_r,src_p,drift_distance,shifted_pro,message,iflag, &
-!                         DVOL_R=dvol_r,RPEL_EVT_P=rpel_evt_p,RPEL_R=rpel_r, &
-!                         RPEL_DRIFT_R=rpel_drift_r,RPEL_CYL_R=rpel_cyl_r, &
-!                         RPEL_CYL_DRIFT_R=rpel_cyl_drift_r)
-! ENDIF
-
 IF(iflag /= 0) THEN
   CALL WRITE_LINE(n_msg,message,1,1)
-  IF(iflag > 0) GOTO 9999
+  IF(iflag > 0) THEN
+    CALL LOG_ERROR(TRIM(message))
+    GOTO 9999
+  ENDIF
+  CALL LOG_WARNING(TRIM(message))
   iflag=0
   message=''
 ENDIF
@@ -1277,7 +1271,6 @@ ENDIF
 !-------------------------------------------------------------------------------
 !Normalize pellet deposition outputs
 !-------------------------------------------------------------------------------
-!shifted_pro is the drifted density perturbation returned by DRIFT_REMAP_DEPOSITION.
 !ds_r and ds_r_drift are derived here so both density and conserved-particle
 !forms are always written with one unambiguous meaning.
 ds_r(:)=0.0_rspec
