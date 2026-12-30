@@ -170,9 +170,9 @@ INTEGER, PARAMETER :: &
 REAL(KIND=rspec) :: &
   drp,drso,frpen,fvpen,hnorm,pel_ions,ptemp,q1,raxis,rpen,rsoff,rtot, &
   rdum(5),r_flx(3),r_cyl(3),rseg_c(3,2),volp,volpen,dndlv(4,5),dndlh(4,5), &
-  timndl(4),vR,vZ,alph,drift_distance,alpha,DelR,kappa,lamda,rhor_check, &
+  timndl(4),vR,vZ,alph,drift_distance,alpha,DelR,kappa,lambda,rhor_check, &
   s_tan,r_cyl_tan(3),r_flx_tan(3),rminor_pair(2), &
-  n_tan,n_axis,n_lost,n_bal
+  n_tan,n_tot,n_axis,n_lost,n_bal
 
 REAL(KIND=rspec), ALLOCATABLE :: &
   cur_rm(:),den_r(:),dvol_r(:),pden_r(:),rho_r(:),rho_rm(:),te_r(:), &
@@ -953,7 +953,7 @@ ENDIF
 !-------------------------------------------------------------------------------
 !Call PELLET
 !-------------------------------------------------------------------------------
-CALL PELLET(k_pel,amu_pel,r_pel,v_pel,nc,den_r,te_r,n_p-1,izone_p,s_p,dvol_r &
+CALL PELLET(k_pel,amu_pel,r_pel,v_pel,nc,den_r,te_r,n_p-1,izone_p,s_p,dvol_r, &
             pden_r,iflag,message, &
             NF=nf, &
             NE_F=ne_f, &
@@ -1008,8 +1008,12 @@ SELECT CASE (k_drift)
 CASE(0)
   delta_ne_drift(:)=pden_r(:)
 CASE(2)
-  CALL DRIFT_BAYLOR_SCALE(bt0,te_r(1)*1.0e3,pedte*1.0e3,r_pel*1.0e1,q1, &
+  CALL DRIFT_D3D_SCALE(bt0,te_r(1)*1.0e3,pedte*1.0e3,r_pel*1.0e1,q1, &
                       drift_distance)
+
+  CALL DRIFT_D3D_DEPOSITION(n,rho_rm,n_p,n_ablated_p,rflx_p,rcyl_p,dvol_r,v_pel,t_p,s_p,drift_distance,delta_ne_drift, &
+                            iflag,message, &
+                            N_TOT=n_tot,N_LOST=n_lost,N_BAL=n_bal)
 CASE(3)
   CALL TRACK_TANGENCY(n_p,s_p,rcyl_p,rflx_p, &
                       s_tan,r_cyl_tan,r_flx_tan,iseg_tan, &
@@ -1033,7 +1037,7 @@ CASE(3)
 
   lambda = rminor_pair(1)/rminor_pair(2)
 
-  IF(lamdba < 0.0_rspec .OR. lambda >= 1.0_rspec) THEN
+  IF(lambda < 0.0_rspec .OR. lambda >= 1.0_rspec) THEN
     CALL LOG_ERROR('HPI2 drift scaling requires 0 <= lambda < 1')
     GOTO 9999
   ENDIF
@@ -1043,7 +1047,7 @@ CASE(3)
 
   CALL DRIFT_HPI2_DEPOSITION(n,rho_rm,dvol_r,n_p,rcyl_p,rflx_p,izone_p,n_ablated_p, &
                             drift_distance,delta_ne_drift,iflag,message, &
-                            N_TAN=n_tan,N_AXIS=n_axis,N_LOST=n_lost,N_BAL=n_bal)
+                            N_TAN=n_tan,N_AXIS=n_axis,N_TOT=n_tot,N_LOST=n_lost,N_BAL=n_bal)
 END SELECT
 
 ! IF(K_DRIFT .NE. 0) THEN
@@ -1062,7 +1066,8 @@ IF(iflag /= 0) THEN
 ENDIF
 
 CALL LOG_DRIFT(k_drift,v_pel,r_pel,den_r(1),te_r(1),pedte, &
-                alpha,lambda,a0,r0,bt0,e1,q1,drift_distance)
+                alpha,lambda,a0,r0,bt0,e1,q1,drift_distance, &
+                N_TOT=n_tot,N_LOST=n_lost,N_BAL=n_bal)
 
 !-------------------------------------------------------------------------------
 !Fractional radius and volume penetrated
