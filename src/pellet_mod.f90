@@ -494,7 +494,7 @@ IF(PRESENT(PEL_IONS)) PEL_IONS=4*z_pi/3*rpel_pl**3*(2*denm_pl)
 
 ne_avg=0
 check_glob=0
-ne_avg = SUM(den0_r*DVOL_R_ARRAY)/SUM(DVOL_R_ARRAY)
+ne_avg = SUM(den0_r*dvol_r)/SUM(dvol_r)
 check_glob = 4*z_pi/3*rpel_pl**3*(2*denm_pl)/ne_avg
 srcp_tot = 0.0
 
@@ -541,7 +541,7 @@ DO l=1,n_p
 
       dt=(s_p(l+1)-s_p(l))/vpel_pl
       rpold=rp
-      CALL PELLET_RK4(DVOL_R_ARRAY(i),dt, &
+      CALL PELLET_RK4(dvol_r(i),dt, &
                       t,rp,teold,denold, &
                       srcp,iflag,message)
       pden_r(i)=pden_r(i)+srcp
